@@ -1,0 +1,174 @@
+@import "tailwindcss";
+
+@theme {
+  --color-on-tertiary-container: #b89ade;
+  --color-on-primary-container: #c790f4;
+  --color-surface-variant: #e3e2e7;
+  --color-tertiary: #321853;
+  --color-tertiary-fixed: #eedcff;
+  --color-on-tertiary-fixed-variant: #543a76;
+  --color-on-surface-variant: #4c4450;
+  --color-outline-variant: #cec3d2;
+  --color-surface-container-highest: #e3e2e7;
+  --color-error: #ba1a1a;
+  --color-on-secondary-fixed: #2c0050;
+  --color-on-secondary-container: #592689;
+  --color-outline: #7d7481;
+  --color-secondary-fixed: #f0dbff;
+  --color-surface: #faf8fd;
+  --color-surface-container-low: #f5f3f8;
+  --color-on-primary-fixed-variant: #602d8a;
+  --color-inverse-on-surface: #f2f0f5;
+  --color-primary-fixed: #f2daff;
+  --color-surface-tint: #7a47a4;
+  --color-secondary-container: #cc97ff;
+  --color-on-background: #1b1b1f;
+  --color-on-error-container: #93000a;
+  --color-primary: #3d0067;
+  --color-inverse-surface: #303034;
+  --color-surface-bright: #faf8fd;
+  --color-surface-container-high: #e9e7ec;
+  --color-on-error: #ffffff;
+  --color-on-tertiary-fixed: #270b48;
+  --color-surface-container: #efedf2;
+  --color-on-surface: #1b1b1f;
+  --color-error-container: #ffdad6;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #55217f;
+  --color-background: #faf8fd;
+  --color-primary-fixed-dim: #e0b6ff;
+  --color-on-tertiary: #ffffff;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-lowest: #ffffff;
+  --color-on-primary-fixed: #2d004f;
+  --color-tertiary-container: #492f6b;
+  --color-secondary-fixed-dim: #ddb7ff;
+  --color-secondary: #7846a8;
+  --color-surface-dim: #dbd9de;
+  --color-on-secondary-fixed-variant: #5f2c8e;
+  --color-on-secondary: #ffffff;
+  --color-tertiary-fixed-dim: #d8b9ff;
+  --color-inverse-primary: #e0b6ff;
+
+  --spacing-gutter: 1.5rem;
+  --spacing-gutter-sm: 1rem;
+  --spacing-margin: 2rem;
+  --spacing-margin-mobile: 1rem;
+  --spacing-space-xs: 0.25rem;
+  --spacing-space-sm: 0.5rem;
+  --spacing-space-md: 1rem;
+  --spacing-space-lg: 1.5rem;
+  --spacing-space-xl: 2.5rem;
+
+  --font-display-hero: "Manrope", "Noto Sans Tamil", sans-serif;
+  --font-headline-lg: "Manrope", "Noto Sans Tamil", sans-serif;
+  --font-headline-md: "Manrope", "Noto Sans Tamil", sans-serif;
+  --font-headline-sm: "Manrope", "Noto Sans Tamil", sans-serif;
+  --font-body-lg: "Plus Jakarta Sans", "Noto Sans Tamil", sans-serif;
+  --font-body-md: "Plus Jakarta Sans", "Noto Sans Tamil", sans-serif;
+  --font-body-sm: "Plus Jakarta Sans", "Noto Sans Tamil", sans-serif;
+  --font-title-md: "Plus Jakarta Sans", "Noto Sans Tamil", sans-serif;
+  --font-label-lg: "Plus Jakarta Sans", "Noto Sans Tamil", sans-serif;
+  --font-label-md: "Plus Jakarta Sans", "Noto Sans Tamil", sans-serif;
+  --font-label-sm: "Plus Jakarta Sans", "Noto Sans Tamil", sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: #faf8fd;
+    color: #1b1b1f;
+    font-family: "Plus Jakarta Sans", "Noto Sans Tamil", sans-serif;
+    overscroll-behavior: none;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+.text-display-hero {
+  font-size: clamp(2.25rem, 4vw, 3rem);
+  line-height: 1.16;
+  font-weight: 800;
+}
+
+.text-headline-lg {
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.text-headline-md {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 600;
+}
+
+.text-headline-sm {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+}
+
+.text-title-md {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+}
+
+.text-body-lg {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  font-weight: 400;
+}
+
+.text-body-md {
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+  font-weight: 400;
+}
+
+.text-body-sm {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+}
+
+.text-label-lg {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+
+.text-label-md {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+}
+
+.text-label-sm {
+  font-size: 0.6875rem;
+  line-height: 0.875rem;
+  font-weight: 600;
+}
+
+.material-symbols-outlined {
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+  user-select: none;
+}
+
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    padding-top: 0 !important;
+  }
+}

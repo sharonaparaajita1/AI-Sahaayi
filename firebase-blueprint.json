@@ -1,0 +1,216 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered user profile and privacy preferences (PII restricted to owner and admin).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "preferredLanguage": { "type": "string", "enum": ["en", "ta", "hi", "te", "ml", "kn"] },
+        "provider": { "type": "string", "maxLength": 40 },
+        "saveReminderAccepted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastActiveAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "preferredLanguage", "createdAt", "lastActiveAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Role marker granting administrative privileges.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "SavedItem": {
+      "title": "SavedItem",
+      "description": "Explicitly user-saved AI responses, plans, resources, or roadmaps.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 60 },
+        "itemType": { "type": "string", "enum": ["ai_response", "roadmap", "study_plan", "resource", "breathing_preset", "note"] },
+        "description": { "type": "string", "maxLength": 6000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "category", "itemType", "description", "createdAt", "updatedAt"]
+    },
+    "PlannerTask": {
+      "title": "PlannerTask",
+      "description": "Personal action planner task created manually or approved from AI Planner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 300 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "category": { "type": "string", "maxLength": 40 },
+        "priority": { "type": "string", "enum": ["Urgent & Important", "Important & Scheduled", "Quick Win", "Routine"] },
+        "dueDate": { "type": "string", "maxLength": 30 },
+        "dueTime": { "type": "string", "maxLength": 20 },
+        "recurring": { "type": "string", "enum": ["none", "daily", "weekly", "monthly"] },
+        "completed": { "type": "boolean" },
+        "source": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "category", "priority", "completed", "createdAt", "updatedAt"]
+    },
+    "PlannerGoal": {
+      "title": "PlannerGoal",
+      "description": "Longer-term study, career, or personal growth goal.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 40 },
+        "targetDate": { "type": "string", "maxLength": 30 },
+        "progress": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "category", "progress", "createdAt", "updatedAt"]
+    },
+    "FocusSession": {
+      "title": "FocusSession",
+      "description": "Completed study timer or guided breathing session log.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "maxLength": 60 },
+        "durationSeconds": { "type": "number" },
+        "label": { "type": "string", "maxLength": 120 },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "mode", "durationSeconds", "label", "completedAt"]
+    },
+    "MoodEntry": {
+      "title": "MoodEntry",
+      "description": "Private user-owned daily mood check-in and reflection journal.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mood": { "type": "string", "maxLength": 40 },
+        "note": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "mood", "note", "createdAt"]
+    },
+    "VerifiedResource": {
+      "title": "VerifiedResource",
+      "description": "Admin-verified support helpline, campus desk, or official portal.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 60 },
+        "contact": { "type": "string", "maxLength": 200 },
+        "actionType": { "type": "string", "enum": ["tel", "url", "desk"] },
+        "website": { "type": "string", "maxLength": 300 },
+        "email": { "type": "string", "maxLength": 150 },
+        "whatsapp": { "type": "string", "maxLength": 150 },
+        "hours": { "type": "string", "maxLength": 120 },
+        "location": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "verifiedBy": { "type": "string", "maxLength": 200 },
+        "lastVerified": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "contact", "actionType", "hours", "location", "description", "verifiedBy", "lastVerified", "updatedAt"]
+    },
+    "IssueReport": {
+      "title": "IssueReport",
+      "description": "User report flagging an inaccurate AI response or outdated helpline resource.",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportType": { "type": "string", "enum": ["ai_response", "resource", "general"] },
+        "targetTitle": { "type": "string", "maxLength": 200 },
+        "details": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved"] },
+        "adminNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "reportType", "targetTitle", "details", "status", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Platform announcement published by administrators.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 180 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "active", "createdBy", "createdAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Immutable administrative action audit trail.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminEmail": { "type": "string", "maxLength": 200 },
+        "action": { "type": "string", "maxLength": 120 },
+        "target": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "adminEmail", "action", "target", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile document isolated to the owner and admins."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted administrator lookup table."
+    },
+    "/users/{userId}/saved_items/{itemId}": {
+      "schema": { "$ref": "#/entities/SavedItem" },
+      "description": "User-controlled saved responses, roadmaps, and plans."
+    },
+    "/users/{userId}/planner_tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/PlannerTask" },
+      "description": "OpenPlanner tasks belonging to a user."
+    },
+    "/users/{userId}/planner_goals/{goalId}": {
+      "schema": { "$ref": "#/entities/PlannerGoal" },
+      "description": "OpenPlanner goals belonging to a user."
+    },
+    "/users/{userId}/focus_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/FocusSession" },
+      "description": "Focus timer and guided breathing session history."
+    },
+    "/users/{userId}/mood_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/MoodEntry" },
+      "description": "Strictly private mood check-ins and reflection entries."
+    },
+    "/resources/{resourceId}": {
+      "schema": { "$ref": "#/entities/VerifiedResource" },
+      "description": "Publicly readable, admin-managed verified support directory."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/IssueReport" },
+      "description": "User-submitted issue reports for AI responses or directory items."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Platform announcements managed by admins."
+    },
+    "/admin_audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Immutable admin audit log records."
+    }
+  }
+}

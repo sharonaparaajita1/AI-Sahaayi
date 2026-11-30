@@ -1,0 +1,1084 @@
+# MASTER PROMPT: AI SAHAAYI 2.0 – COMPLETE WEBSITE UPGRADE & ADVANCED IMPLEMENTATION
+
+## PROJECT IDENTITY
+
+**Project Name:** AI Sahaayi 2.0  
+**Tagline:** Your AI Companion. Your Support. Your Growth.  
+**Project Type:** Advanced AI-powered Women Empowerment and Student Support Platform.  
+**Target Audience:** Women, college students, young professionals and individuals seeking academic, career, personal, emotional and safety-related support.
+
+## 1. PRIMARY INSTRUCTION – UPGRADE THE EXISTING WEBSITE
+
+I already have an existing AI Sahaayi demo website. Your task is to transform this existing project into a fully functional, advanced, professional and intelligent AI-powered platform.
+
+**STRICT REQUIREMENTS:**
+
+1. First, inspect the complete existing source code, folder structure, components, pages, integrations and current functionality.
+2. Understand the existing architecture before making changes.
+3. Do not create an entirely new project.
+4. Do not delete, replace or unnecessarily redesign existing working features.
+5. Preserve the original AI Sahaayi identity, branding, existing content and visual direction.
+6. Maintain the existing premium purple, lavender, white and subtle pink aesthetic.
+7. Improve existing features instead of creating duplicate features.
+8. Every button, navigation item, chatbot, planner, timer, dashboard and interactive component must actually work.
+9. Do not use placeholder responses, fake statistics, dummy information or decorative buttons pretending to be functional.
+10. Connect the frontend and backend properly.
+11. If a feature requires an API, database, authentication provider or external integration, implement the integration properly.
+12. If credentials or external authorization are required, identify exactly what is missing and provide setup instructions instead of pretending the feature works.
+
+The final result must look and function like a real, production-quality AI platform, not a static college project or UI prototype.
+
+---
+
+# 2. ADVANCED AI ASSISTANT – COMPLETE INTELLIGENCE UPGRADE
+
+This is the most important part of the entire project.
+
+I want AI Sahaayi to have a genuinely intelligent, context-aware AI assistant that provides accurate, relevant, practical and personalized responses.
+
+Do not implement a basic chatbot that simply returns generic answers.
+
+### AI capabilities
+
+- Natural-language understanding.
+- Advanced intent detection and classification.
+- Context-aware conversations.
+- Conversation memory within the active session.
+- Intelligent follow-up questions.
+- Personalized responses.
+- English, Tamil, Hindi, Telugu, Malayalam and Kannada support.
+- Automatic language detection.
+- Ability to understand mixed-language messages.
+- Clear and structured explanations.
+- Step-by-step solutions.
+- Personalized recommendations.
+- Real-time streaming responses where supported.
+- Chat history with user-controlled saving.
+- Ability to regenerate responses.
+- Ability to copy responses.
+- Suggested follow-up prompts.
+- Voice input and output where supported.
+- Appropriate handling of sensitive situations.
+- Reliable error handling when the AI service is unavailable.
+
+### Fix the existing AI issues
+
+- Fix the AI assistant wherever it is incomplete or non-functional.
+- Fix blank or incomplete prompt sections.
+- Fix Analyze Intent functionality.
+- Ensure intent detection actually identifies the user's problem.
+- Make sure the chatbot provides relevant responses instead of unrelated or repetitive answers.
+- Ensure the assistant responds properly to follow-up questions.
+- Fix all existing AI API connection issues.
+- Check frontend and backend communication.
+- Eliminate hardcoded chatbot responses.
+
+### Advanced AI response system
+
+Every response should be structured appropriately depending on the user's request.
+
+For example:
+
+1. Understand the user's problem.
+2. Identify the appropriate category.
+3. Ask clarifying questions when necessary.
+4. Explain the situation.
+5. Provide an appropriate solution.
+6. Suggest actionable next steps.
+7. Recommend verified resources where relevant.
+8. Offer to create a personalized plan.
+
+### AI model quality
+
+Use the strongest suitable AI model available through the project's supported API and account access.
+
+Implement:
+- Configurable model selection.
+- Server-side API integration.
+- Secure API key handling.
+- Appropriate system instructions.
+- Context management.
+- Request validation.
+- Rate limiting.
+- Error recovery.
+- Response quality testing.
+
+Never expose API keys in frontend code.
+
+Do not claim the AI is accurate or perfect. Test it against real scenarios and make its limitations transparent.
+
+---
+
+# 3. COMPLETE MULTILINGUAL SYSTEM
+
+Currently, Tamil translation is incomplete. Fix the entire translation system.
+
+### Languages required
+
+1. English
+2. Tamil
+3. Hindi
+4. Telugu
+5. Malayalam
+6. Kannada
+
+### Requirements
+
+- Complete translations for every page.
+- Complete translations for all navigation menus.
+- Translate every button, heading, description and notification.
+- Translate all dashboard sections.
+- Translate AI chatbot interface elements.
+- Translate planner, Student Hub and Trust sections.
+- Translate error messages and success notifications.
+- Translate breathing exercises and guided instructions.
+- Ensure the language selector actually works.
+- AI responses must follow the selected language.
+- Support automatic language detection.
+- Preserve the original meaning and quality of translations.
+
+Do not translate only the homepage. Implement a centralized translation system covering the entire website.
+
+---
+
+# 4. USER REGISTRATION, GOOGLE/GMAIL LOGIN AND AUTHENTICATION
+
+Add a complete user registration and login system.
+
+### Registration options
+
+- Continue with Google.
+- Sign in using a Google account, including Gmail accounts.
+- Email-based registration and login.
+- Secure authentication.
+- Password recovery for email-based accounts.
+- Logout.
+- Session management.
+
+Google OAuth should provide one-click authentication for users with Gmail accounts.
+
+### User experience
+
+1. User opens AI Sahaayi.
+2. User clicks Get Started.
+3. User can continue as a guest or register.
+4. User selects Google login or email registration.
+5. Authentication is completed securely.
+6. User enters their personalized dashboard.
+
+### Privacy-first storage system
+
+This is extremely important.
+
+Information shared during conversations must NOT automatically be permanently saved.
+
+Implement the following:
+
+- Conversations remain temporary by default.
+- Do not permanently store chatbot conversations unless the user explicitly chooses Save.
+- Add a Save button to individual AI responses.
+- Add Save to Planner for relevant recommendations.
+- Allow users to save particular information, plans and resources.
+- Allow users to view saved items.
+- Allow users to delete saved items.
+- Provide an option to clear chat sessions.
+- Explain what information is saved and why.
+- Never silently save sensitive personal information.
+
+Authentication data required to maintain an account can be handled separately from optional conversation storage.
+
+Users must have control over their personal information.
+
+---
+
+# 5. EXPLORE SUPPORT CATEGORIES – EXPAND ALL MODULES
+
+Improve the existing Explore Support Categories section.
+
+Make it more informative, interactive and useful.
+
+Each category should contain:
+- A dedicated landing section.
+- An explanation of the problems it addresses.
+- Multiple useful subfeatures.
+- A custom AI chat interface.
+- Personalized suggestions.
+- Relevant resources.
+- Save options.
+- Practical action plans.
+
+### Category A: Academic Assistance
+
+Add:
+- Subject-wise doubt clarification.
+- AI explanations.
+- Step-by-step problem solving.
+- Notes generation.
+- Summarization.
+- Exam preparation.
+- Study timetable creation.
+- Revision planner.
+- Assignment assistance.
+- Time management.
+- Learning recommendations.
+- Academic goal tracking.
+
+Add a dedicated Academic AI Chat.
+
+### Category B: Career Guidance and Placement
+
+Make this module significantly more advanced.
+
+Add:
+- Career-path discovery.
+- Interest and skill assessment.
+- Career aptitude questionnaire.
+- Resume builder.
+- Resume improvement suggestions.
+- ATS-friendly resume guidance.
+- Cover letter generation.
+- Interview preparation.
+- Mock interviews with AI.
+- Technical interview practice.
+- HR interview practice.
+- Communication improvement.
+- Group discussion preparation.
+- Internship discovery resources.
+- Job application tracking.
+- LinkedIn profile improvement.
+- Portfolio guidance.
+- Skill-gap analysis.
+- Certification recommendations.
+- Placement preparation roadmaps.
+- Industry-specific career roadmaps.
+- Salary and career-path awareness.
+- Higher education guidance.
+
+### Career and Placement Blueprint
+
+Create a dedicated AI-generated personalized career roadmap.
+
+Example:
+
+User selects:
+- Current education.
+- Department.
+- Skills.
+- Interests.
+- Desired career.
+- Experience level.
+
+AI generates:
+1. Career suitability suggestions.
+2. Skills required.
+3. Skills currently missing.
+4. Courses to learn.
+5. Projects to complete.
+6. Certifications to consider.
+7. Internship preparation.
+8. Resume development.
+9. Interview preparation.
+10. Placement readiness checklist.
+
+Add a dedicated Career AI Chat.
+
+### Category C: Emotional Wellbeing
+
+Add:
+- Stress-management guidance.
+- Daily mood check-ins.
+- Self-care planner.
+- Journaling.
+- Confidence-building activities.
+- Relaxation exercises.
+- Guided breathing.
+- Positive habit development.
+- Supportive AI conversations.
+- Professional support recommendations.
+
+The AI must not diagnose mental health conditions or replace qualified professionals.
+
+### Category D: Digital Safety and Cyber Awareness
+
+Add:
+- Cyberbullying guidance.
+- Online harassment awareness.
+- Scam detection education.
+- Social media privacy.
+- Account security.
+- Password safety.
+- Identity protection.
+- Online blackmail safety guidance.
+- Cybercrime reporting guidance.
+- Evidence preservation instructions.
+- Verified reporting resources.
+
+Include appropriate emergency and human-support guidance for serious situations.
+
+### Category E: Financial Awareness
+
+Add:
+- Personal budgeting.
+- Expense planning.
+- Savings guidance.
+- Financial literacy.
+- Scholarship awareness.
+- Financial scam awareness.
+- Money-management guidance.
+- Financial independence learning resources.
+
+### Category F: Personal Development
+
+Add:
+- Communication skills.
+- Leadership development.
+- Confidence building.
+- Time management.
+- Productivity.
+- Goal setting.
+- Decision-making.
+- Personality development exercises.
+- Daily habit tracking.
+- Personal growth plans.
+
+Every category must have its own interactive AI assistance.
+
+---
+
+# 6. OPENPLANNER – COMPLETE UPGRADE
+
+Transform OpenPlanner into an intelligent AI-powered personal productivity and life-planning system.
+
+It should be much more advanced than a basic to-do list.
+
+### Core features
+
+- AI-generated daily plans.
+- Weekly planning.
+- Monthly planning.
+- Custom task creation.
+- Custom categories.
+- Priority selection.
+- Deadlines.
+- Task reminders.
+- Completion tracking.
+- Progress percentage.
+- Calendar integration.
+- Task editing and deletion.
+- Recurring tasks.
+- Goal setting.
+- Milestone tracking.
+- Study planning.
+- Career planning.
+- Personal development planning.
+
+### Advanced AI features
+
+Add an AI-powered custom chat column inside OpenPlanner.
+
+The user should be able to ask:
+
+- Plan my day.
+- Help me organize my week.
+- I have exams in ten days. Create a timetable.
+- I want to learn coding in 30 days.
+- Help me balance academics and personal development.
+- Reschedule my unfinished tasks.
+- Prioritize my pending activities.
+- Break a large goal into smaller tasks.
+
+AI must generate actual planner entries when the user approves the plan.
+
+### Custom planner
+
+Allow users to:
+- Create their own goals.
+- Add custom tasks.
+- Choose dates and times.
+- Add descriptions.
+- Set priority levels.
+- Track progress.
+- Save AI-generated plans.
+- Edit generated plans.
+- Delete completed or unwanted plans.
+
+### Timers
+
+The existing timers are not working. Fix them completely.
+
+Implement:
+- Countdown timer.
+- Pomodoro timer.
+- Custom study timer.
+- Short and long breaks.
+- Start, pause, resume and reset.
+- Sound notifications where supported.
+- Visual countdown.
+- Session history.
+- Focus session tracking.
+
+Timers must actually function, including when the user switches between planner sections.
+
+### Planner AI chat layout
+
+Use a split layout:
+- Main area: Calendar, tasks and productivity dashboard.
+- Side panel: Custom AI planner assistant.
+
+Make the layout responsive for mobile devices.
+
+---
+
+# 7. STUDENT HUB – COMPLETE STUDENT SUPPORT ECOSYSTEM
+
+Transform Student Hub into a dedicated space for students.
+
+Add the following submodules:
+
+### Academic Hub
+- Study resources.
+- Exam preparation.
+- Notes and summaries.
+- Learning plans.
+- Academic AI chat.
+
+### Career Hub
+- Career exploration.
+- Resume preparation.
+- Internship guidance.
+- Placement preparation.
+- Interview simulations.
+- Career AI chat.
+
+### Skill Development Hub
+- Technical skills.
+- Communication.
+- Leadership.
+- Professional development.
+- Learning roadmaps.
+- Skill assessment.
+
+### Opportunity Hub
+- Scholarship information.
+- Internship resources.
+- Job opportunities.
+- Certification resources.
+- Higher education information.
+
+Clearly identify official application sources and avoid displaying unverified opportunities as confirmed.
+
+### Student Productivity Hub
+- Study planner.
+- Assignment tracker.
+- Examination countdown.
+- Personal goals.
+- Productivity timer.
+- Progress dashboard.
+
+### Student AI Assistant
+
+Add a dedicated custom ChatGPT-like assistant inside Student Hub.
+
+It must understand student-related questions and provide:
+- Personalized guidance.
+- Academic solutions.
+- Career recommendations.
+- Placement roadmaps.
+- Skill development suggestions.
+- Relevant resources.
+- Practical next steps.
+
+---
+
+# 8. BREATHING EXERCISE – COMPLETE VISUAL REDESIGN
+
+The existing breathing exercise needs a much better interactive visual experience.
+
+Create a professional guided breathing module.
+
+### Visual requirements
+
+- Large animated breathing circle.
+- Smooth expansion while inhaling.
+- Smooth contraction while exhaling.
+- Visual countdown.
+- Clear breathing instructions.
+- Calm background.
+- Soft lavender and purple gradients.
+- Smooth transitions.
+- Optional ambient sounds.
+- Mobile-friendly interface.
+
+### Exercise modes
+
+- Basic relaxation breathing.
+- Box breathing.
+- 4-7-8 breathing.
+- Short stress-relief exercise.
+- Custom breathing session.
+
+### Functional controls
+
+- Start.
+- Pause.
+- Resume.
+- Restart.
+- Select duration.
+- Select breathing mode.
+- Finish session.
+
+Display instructions such as:
+
+INHALE → HOLD → EXHALE → REST.
+
+Include a gentle warning that users should stop if they feel dizzy or uncomfortable. Do not present the exercise as medical treatment.
+
+---
+
+# 9. VERIFIED SUPPORT AND HELPLINE DIRECTORY
+
+Upgrade this section into a practical support-access platform.
+
+### Features
+
+- Women support helplines.
+- Emergency contacts.
+- Cybercrime reporting.
+- Mental health support.
+- Student support services.
+- Government assistance.
+- Legal assistance resources.
+- Verified NGOs and support organizations.
+- Location-aware resource discovery where permission is given.
+
+### Direct calling functionality
+
+Add a clearly visible Call Now button for each verified phone contact.
+
+When clicked:
+- Open the device's phone dialer.
+- Populate the verified phone number.
+- Let the user confirm the call.
+
+Use the appropriate telephone link functionality.
+
+Do not automatically initiate calls without the user's action.
+
+### Additional features
+
+- Official website links.
+- WhatsApp contact links only when officially published.
+- Email contact options.
+- Copy phone number.
+- Search by category.
+- Filter by location.
+- Emergency quick-access section.
+- Multilingual descriptions.
+
+### Verification requirements
+
+Only display real and verified contacts.
+
+For each directory entry, include:
+- Organization name.
+- Verified phone number.
+- Official website.
+- Service description.
+- Operating hours where verified.
+- Location or service coverage.
+- Source of information.
+- Last-verified date.
+
+Never fabricate helpline numbers or claim that an untested contact is operational.
+
+---
+
+# 10. TRUST MANIFESTO – COMPLETE UPGRADE
+
+Make Trust Manifesto a major part of AI Sahaayi's identity.
+
+It must explain how the platform protects, supports and respects its users.
+
+### Trust principles
+
+1. Privacy first.
+2. User-controlled information.
+3. Transparent AI.
+4. Responsible recommendations.
+5. Verified resources.
+6. Respectful communication.
+7. Inclusive accessibility.
+8. Safe AI interactions.
+9. No misleading information.
+10. User independence and empowerment.
+
+### Advanced Trust features
+
+- Privacy dashboard.
+- Data-saving preferences.
+- Saved information management.
+- Delete saved information.
+- Clear session data.
+- AI limitations and transparency.
+- Source verification information.
+- Safety and escalation policy.
+- Terms and privacy information.
+- User feedback.
+- Report an incorrect AI response.
+- Report an incorrect resource.
+- View data handling explanations.
+
+### Trust AI Assistant
+
+Add a custom chat interface within Trust Manifesto.
+
+Users should be able to ask:
+- What information does AI Sahaayi save?
+- How is my data protected?
+- Can I delete my saved information?
+- Does the AI remember my conversations?
+- How are resources verified?
+- What happens when I report an issue?
+
+The answers must be generated from the actual implemented privacy policies and platform configuration, not invented claims.
+
+### Important
+
+Do not display false statements such as:
+- 100% secure.
+- Completely anonymous.
+- Government approved.
+- Officially verified by authorities.
+
+Unless such claims are genuinely supported by evidence.
+
+Trust must be demonstrated through real working privacy controls and transparent policies.
+
+---
+
+# 11. ADMIN DASHBOARD – REAL AND FUNCTIONAL
+
+Upgrade the Admin section into a practical administrative management system.
+
+Every displayed statistic, status and control must be connected to real application data.
+
+### Admin dashboard
+
+- Total registered users.
+- Active users.
+- User activity summaries.
+- AI request statistics.
+- Feature usage.
+- Resource directory statistics.
+- Reported issues.
+- System health.
+- API status.
+- Recent administrative activities.
+
+Only show metrics that are actually available and calculated from real data.
+
+### Resource management
+
+Administrators should be able to:
+- Add resources.
+- Edit resources.
+- Delete resources.
+- Verify resource details.
+- Update phone numbers.
+- Update official links.
+- Manage resource categories.
+- Record verification dates.
+
+### User and platform management
+
+- Manage registered accounts.
+- Handle user-submitted reports.
+- Manage published content.
+- Manage categories.
+- Review AI feedback.
+- Manage platform announcements.
+
+### Security
+
+- Protected administrator login.
+- Role-based permissions.
+- Secure backend authorization.
+- No public access to administrative operations.
+- Audit logs for important actions.
+
+Never expose admin credentials or private user information.
+
+---
+
+# 12. IMPROVED DEMO SCENARIOS – PRACTICAL AI EXPERIENCE
+
+The current demonstration scenarios need to become much more interactive and realistic.
+
+Create a dedicated Demo Experience section.
+
+It must feel like interacting with a smaller, specialized ChatGPT for each real-life situation.
+
+### Demo 1: Career confusion
+
+Scenario:
+
+A second-year college student wants to enter the IT industry but has no clear career direction.
+
+The AI should:
+- Ask relevant questions.
+- Identify interests and existing skills.
+- Recommend suitable career paths.
+- Generate a skill roadmap.
+- Create a 30-day learning plan.
+- Add approved tasks to OpenPlanner.
+
+### Demo 2: Academic pressure
+
+Scenario:
+
+A student has several examinations approaching and struggles with time management.
+
+The AI should:
+- Understand the subjects.
+- Ask about available study hours.
+- Generate a revision timetable.
+- Create tasks in the planner.
+- Recommend focus sessions.
+- Track completion.
+
+### Demo 3: Online harassment
+
+Scenario:
+
+A woman is receiving threatening messages online.
+
+The AI should:
+- Respond empathetically.
+- Explain immediate safety steps.
+- Suggest evidence preservation.
+- Recommend official reporting channels.
+- Display verified support contacts.
+- Offer direct calling functionality.
+
+### Demo 4: Emotional stress
+
+Scenario:
+
+A student is overwhelmed by academic and personal pressure.
+
+The AI should:
+- Respond supportively.
+- Offer guided breathing.
+- Suggest practical coping activities.
+- Create a self-care plan.
+- Recommend appropriate human support when needed.
+
+### Demo 5: Placement preparation
+
+Scenario:
+
+A final-year student wants to prepare for campus placements.
+
+The AI should:
+- Assess the student's current preparation.
+- Identify skill gaps.
+- Create a placement roadmap.
+- Generate interview questions.
+- Conduct an interactive mock interview.
+- Provide feedback.
+- Create a preparation timetable.
+
+### Demo interaction requirements
+
+Every demo must support:
+- User input.
+- Actual AI responses.
+- Follow-up conversations.
+- Personalized recommendations.
+- Functional buttons.
+- Real planner integration.
+- Save functionality.
+
+Do not create fixed scripted conversations and present them as live AI.
+
+---
+
+# 13. SAVED ITEMS – CENTRALIZED SAVE SYSTEM
+
+Create one centralized Saved Items section.
+
+Users should be able to save:
+- AI responses.
+- Important recommendations.
+- Career roadmaps.
+- Study plans.
+- Planner tasks.
+- Resources.
+- Important information.
+- Breathing exercise preferences.
+
+Each saved item should have:
+- Title.
+- Category.
+- Description.
+- Date saved.
+- Open option.
+- Edit option where relevant.
+- Delete option.
+
+Saving must always require an explicit user action.
+
+Do not automatically save every conversation or piece of information.
+
+---
+
+# 14. ADVANCED UI/UX AND VISUAL DESIGN
+
+Preserve the original AI Sahaayi visual identity but significantly improve the quality of the interface.
+
+### Design language
+
+- Premium purple and lavender theme.
+- White and soft neutral backgrounds.
+- Subtle pink highlights.
+- Modern typography.
+- Professional cards.
+- Smooth animations.
+- Clear icons.
+- Responsive layouts.
+- Consistent spacing.
+- Accessible contrast.
+
+### Interface requirements
+
+- Attractive homepage.
+- Modern dashboard.
+- Improved sidebar navigation.
+- Interactive category cards.
+- ChatGPT-like AI chat layout.
+- Custom AI side panels.
+- Better planner interface.
+- Advanced Student Hub.
+- Beautiful breathing animations.
+- Professional Trust Manifesto.
+- Functional admin dashboard.
+- Mobile responsiveness.
+
+Do not overcrowd the interface.
+
+Maintain a consistent design system throughout all pages.
+
+---
+
+# 15. BACKEND, DATABASE AND API INTEGRATION
+
+Inspect the current architecture and preserve its existing framework wherever practical.
+
+Implement all necessary backend functionality.
+
+### Technical requirements
+
+- Secure AI API integration.
+- Proper authentication.
+- Google OAuth.
+- Email authentication.
+- Database integration where required.
+- User-controlled saved items.
+- Planner persistence.
+- Resource management.
+- Admin authorization.
+- API error handling.
+- Input validation.
+- Secure environment variables.
+- Responsive frontend-backend communication.
+
+Use the existing technology stack if it is already suitable.
+
+If changes are necessary, explain them before making destructive architectural changes.
+
+Do not store sensitive conversation content by default.
+
+---
+
+# 16. COMPLETE FUNCTIONAL TESTING
+
+After implementation, test the entire application.
+
+### AI testing
+- Does the AI respond correctly?
+- Does intent analysis work?
+- Does it understand follow-up questions?
+- Does multilingual communication work?
+- Does each category have its own appropriate AI assistance?
+
+### Authentication testing
+- Does Google login work?
+- Does email registration work?
+- Does logout work?
+- Are protected pages properly protected?
+
+### Planner testing
+- Can users create tasks?
+- Can users edit and delete tasks?
+- Do timers function?
+- Does the AI generate planner entries?
+- Does progress update?
+
+### Privacy testing
+- Are conversations temporary by default?
+- Does Save actually save the selected item?
+- Can users delete saved information?
+- Are API keys protected?
+- Are admin controls protected?
+
+### Other testing
+- Do helpline calling buttons work?
+- Are external links valid?
+- Are all translations complete?
+- Does breathing animation work?
+- Do all Student Hub features function?
+- Is the Trust section accurate?
+- Are admin statistics connected to actual data?
+
+Fix all identified issues before considering the upgrade complete.
+
+---
+
+# 17. FINAL ACCEPTANCE CRITERIA
+
+The project is not complete merely because the website looks attractive.
+
+It is complete only when:
+
+1. All existing working features are preserved.
+2. The AI assistant provides genuine AI-generated responses.
+3. Intent analysis works correctly.
+4. All six languages are implemented across the application.
+5. Google and email authentication work.
+6. Conversations are not permanently stored without user consent.
+7. Saved Items functionality works.
+8. All support categories contain functional features.
+9. OpenPlanner supports AI-assisted planning.
+10. Timers work correctly.
+11. Student Hub contains useful academic and placement tools.
+12. Breathing exercises have functional animations and controls.
+13. Verified support contacts have working contact actions.
+14. Trust Manifesto reflects real privacy practices.
+15. Admin functions are secured and connected to real data.
+16. Demo scenarios use actual AI functionality.
+17. The entire website works on desktop and mobile.
+18. All major functions have been tested.
+
+---
+
+# 18. IMPLEMENTATION WORKFLOW – FOLLOW THIS ORDER
+
+Do not attempt random changes across the application.
+
+Follow this development sequence:
+
+**PHASE 1 – Audit**
+- Inspect existing code.
+- Identify incomplete features.
+- Identify broken APIs.
+- Identify missing backend functionality.
+- Prepare an implementation checklist.
+
+**PHASE 2 – Core AI**
+- Fix AI assistant.
+- Fix intent analysis.
+- Improve prompts.
+- Improve response quality.
+- Implement multilingual AI.
+
+**PHASE 3 – Authentication and privacy**
+- Google/Gmail login.
+- Email registration.
+- User sessions.
+- Explicit saving system.
+- Saved Items.
+
+**PHASE 4 – Main modules**
+- Explore Support Categories.
+- Academic Assistance.
+- Career and Placement.
+- Wellbeing.
+- Digital Safety.
+- Financial Awareness.
+- Personal Development.
+
+**PHASE 5 – Productivity**
+- OpenPlanner.
+- AI planner chat.
+- Timers.
+- Calendar.
+- Progress tracking.
+
+**PHASE 6 – Student Hub and Trust**
+- Student Hub expansion.
+- Student AI assistant.
+- Trust Manifesto.
+- Privacy dashboard.
+- Verified Support Directory.
+
+**PHASE 7 – Administration and demo**
+- Admin Dashboard.
+- Real resource management.
+- Practical demo scenarios.
+- AI interaction testing.
+
+**PHASE 8 – Final quality assurance**
+- Test every feature.
+- Fix all errors.
+- Check responsiveness.
+- Check security.
+- Verify translations.
+- Prepare the final working application.
+
+---
+
+# 19. FINAL DELIVERABLES
+
+At the end, provide:
+
+1. Fully upgraded AI Sahaayi 2.0 website.
+2. Complete updated source code.
+3. Functional frontend and backend.
+4. Authentication integration.
+5. AI API integration.
+6. Database setup and configuration instructions.
+7. Updated project folder structure.
+8. Environment variable template.
+9. README with setup instructions.
+10. Instructions to run the project locally.
+11. Instructions to configure Google authentication.
+12. Instructions to configure AI API credentials.
+13. List of features successfully implemented.
+14. List of features requiring external credentials or deployment.
+15. Testing report with passed and failed tests.
+
+The final application must be runnable locally and suitable for deployment through my own GitHub repository.
+
+## FINAL INSTRUCTION
+
+I want AI Sahaayi 2.0 to become a genuinely useful, intelligent, interactive and trustworthy AI-powered platform.
+
+Do not focus only on adding more sections or making the website visually attractive.
+
+Focus on:
+- Intelligence.
+- Functionality.
+- Accuracy.
+- Personalization.
+- Accessibility.
+- Privacy.
+- Real-world usefulness.
+- Practical implementation.
+
+Every module should have a clear purpose and should genuinely help the user.
+
+**Think like a senior full-stack developer, AI engineer, product designer and software tester working together. Audit first, plan carefully, implement completely and test everything.**
+
+Do not stop after presenting a plan or generating UI designs. Continue with actual implementation and report any blockers honestly.
+
+**The goal is to transform the existing AI Sahaayi demo into a complete, practical and impressive AI Sahaayi 2.0 platform.**

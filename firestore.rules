@@ -1,0 +1,326 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'sharon.aparaajita1@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLang(lang) {
+      return lang in ['en', 'ta', 'hi', 'te', 'ml', 'kn'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'preferredLanguage', 'createdAt', 'lastActiveAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'preferredLanguage', 'provider', 'saveReminderAccepted', 'createdAt', 'lastActiveAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.role in ['user', 'admin'] &&
+        isValidLang(data.preferredLanguage) &&
+        (!('provider' in data) || (data.provider is string && data.provider.size() <= 40)) &&
+        (!('saveReminderAccepted' in data) || (data.saveReminderAccepted is bool)) &&
+        data.createdAt is timestamp &&
+        data.lastActiveAt is timestamp;
+    }
+
+    function isValidSavedItem(data) {
+      return data.keys().hasAll(['uid', 'title', 'category', 'itemType', 'description', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'title', 'category', 'itemType', 'description', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.itemType in ['ai_response', 'roadmap', 'study_plan', 'resource', 'breathing_preset', 'note'] &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 6000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlannerTask(data) {
+      return data.keys().hasAll(['uid', 'title', 'category', 'priority', 'completed', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'title', 'description', 'category', 'priority', 'dueDate', 'dueTime', 'recurring', 'completed', 'source', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 1500)) &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        data.priority in ['Urgent & Important', 'Important & Scheduled', 'Quick Win', 'Routine'] &&
+        (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 30)) &&
+        (!('dueTime' in data) || (data.dueTime is string && data.dueTime.size() <= 20)) &&
+        (!('recurring' in data) || (data.recurring in ['none', 'daily', 'weekly', 'monthly'])) &&
+        data.completed is bool &&
+        (!('source' in data) || (data.source is string && data.source.size() <= 120)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlannerGoal(data) {
+      return data.keys().hasAll(['uid', 'title', 'category', 'progress', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'title', 'category', 'targetDate', 'progress', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        (!('targetDate' in data) || (data.targetDate is string && data.targetDate.size() <= 30)) &&
+        data.progress is number && data.progress >= 0 && data.progress <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFocusSession(data) {
+      return data.keys().hasAll(['uid', 'mode', 'durationSeconds', 'label', 'completedAt']) &&
+        data.keys().hasOnly(['uid', 'mode', 'durationSeconds', 'label', 'completedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.mode is string && data.mode.size() >= 1 && data.mode.size() <= 60 &&
+        data.durationSeconds is number && data.durationSeconds > 0 && data.durationSeconds <= 18000 &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
+        data.completedAt is timestamp;
+    }
+
+    function isValidMoodEntry(data) {
+      return data.keys().hasAll(['uid', 'mood', 'note', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'mood', 'note', 'createdAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.mood is string && data.mood.size() >= 1 && data.mood.size() <= 40 &&
+        data.note is string && data.note.size() <= 2000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidResource(data) {
+      return data.keys().hasAll(['name', 'category', 'contact', 'actionType', 'hours', 'location', 'description', 'verifiedBy', 'lastVerified', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'nameTa', 'category', 'contact', 'actionType', 'website', 'email', 'whatsapp', 'hours', 'location', 'description', 'verifiedBy', 'lastVerified', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+        (!('nameTa' in data) || (data.nameTa is string && data.nameTa.size() <= 200)) &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.contact is string && data.contact.size() >= 1 && data.contact.size() <= 200 &&
+        data.actionType in ['tel', 'url', 'desk'] &&
+        (!('website' in data) || (data.website is string && data.website.size() <= 300)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+        (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 150)) &&
+        data.hours is string && data.hours.size() >= 1 && data.hours.size() <= 120 &&
+        data.location is string && data.location.size() >= 1 && data.location.size() <= 120 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 1000 &&
+        data.verifiedBy is string && data.verifiedBy.size() >= 1 && data.verifiedBy.size() <= 200 &&
+        data.lastVerified is string && data.lastVerified.size() >= 4 && data.lastVerified.size() <= 40 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['reporterUid', 'reportType', 'targetTitle', 'details', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['reporterUid', 'reportType', 'targetTitle', 'details', 'status', 'adminNote', 'createdAt', 'updatedAt']) &&
+        data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128 &&
+        data.reportType in ['ai_response', 'resource', 'general'] &&
+        data.targetTitle is string && data.targetTitle.size() >= 1 && data.targetTitle.size() <= 200 &&
+        data.details is string && data.details.size() >= 3 && data.details.size() <= 2000 &&
+        data.status in ['open', 'reviewed', 'resolved'] &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'message', 'active', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['title', 'message', 'active', 'createdBy', 'createdAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+        data.active is bool &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['adminUid', 'adminEmail', 'action', 'target', 'createdAt']) &&
+        data.keys().hasOnly(['adminUid', 'adminEmail', 'action', 'target', 'createdAt']) &&
+        data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+        data.adminEmail is string && data.adminEmail.size() >= 3 && data.adminEmail.size() <= 200 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 120 &&
+        data.target is string && data.target.size() >= 1 && data.target.size() <= 200 &&
+        data.createdAt is timestamp;
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().lastActiveAt == request.time &&
+        (incoming().role == 'user' || (isAdmin() && incoming().role == 'admin'));
+      allow update: if isValidId(userId) && isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().lastActiveAt == request.time && (
+          isAdmin() ||
+          (isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'saveReminderAccepted', 'lastActiveAt']))
+        );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      match /saved_items/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(itemId) && isVerifiedOwner(userId) &&
+          isValidSavedItem(incoming()) &&
+          incoming().uid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(itemId) && isVerifiedOwner(userId) &&
+          isValidSavedItem(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'description', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+
+      match /planner_tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(taskId) && isVerifiedOwner(userId) &&
+          isValidPlannerTask(incoming()) &&
+          incoming().uid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(taskId) && isVerifiedOwner(userId) &&
+          isValidPlannerTask(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'priority', 'dueDate', 'dueTime', 'recurring', 'completed', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+      }
+
+      match /planner_goals/{goalId} {
+        allow get: if isValidId(userId) && isValidId(goalId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(goalId) && isVerifiedOwner(userId) &&
+          isValidPlannerGoal(incoming()) &&
+          incoming().uid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(goalId) && isVerifiedOwner(userId) &&
+          isValidPlannerGoal(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'targetDate', 'progress', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(goalId) && isOwner(userId);
+      }
+
+      match /focus_sessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(sessionId) && isVerifiedOwner(userId) &&
+          isValidFocusSession(incoming()) &&
+          incoming().uid == request.auth.uid &&
+          incoming().completedAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+      }
+
+      match /mood_entries/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(entryId) && isVerifiedOwner(userId) &&
+          isValidMoodEntry(incoming()) &&
+          incoming().uid == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+      }
+    }
+
+    match /resources/{resourceId} {
+      allow get: if isValidId(resourceId);
+      allow list: if true;
+      allow create: if isValidId(resourceId) && isAdmin() &&
+        isValidResource(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(resourceId) && isAdmin() &&
+        isValidResource(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(resourceId) && isAdmin();
+    }
+
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (isAdmin() || (isSignedIn() && existing().reporterUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().reporterUid == request.auth.uid);
+      allow create: if isValidId(reportId) && isVerifiedUser() &&
+        isValidReport(incoming()) &&
+        incoming().reporterUid == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin() &&
+        isValidReport(incoming()) &&
+        incoming().reporterUid == existing().reporterUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId);
+      allow list: if true;
+      allow create: if isValidId(announcementId) && isAdmin() &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(announcementId) && isAdmin() &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'active']);
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    match /admin_audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() &&
+        isValidAuditLog(incoming()) &&
+        incoming().adminUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+    }
+  }
+}
