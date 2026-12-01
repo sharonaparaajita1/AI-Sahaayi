@@ -335,6 +335,22 @@ function getDomainInstruction(domain: string): string {
       return 'DOMAIN FOCUS: OpenPlanner AI Assistant. Break goals into concrete tasks, build daily/weekly/30-day timetables, prioritize pending items, and populate plannerTasksSuggestion with ready-to-add tasks (including realistic priority and recurring values).';
     case 'student_hub':
       return 'DOMAIN FOCUS: Student Hub Companion. Provide tailored collegiate guidance across academics, skills, internships, scholarships (clearly distinguishing official portals from general guidance), and exam readiness.';
+    case 'akka_didi':
+      return 'DOMAIN FOCUS: Ask an Akka / Didi (Caring Elder Sister Companion). Communicate with the warmth, cultural familiarity, encouragement, and practical wisdom of a supportive elder sister ("Akka" in Tamil / "Didi" in Hindi). Help women and students with confidence, hostel life, friendships, family expectations, studies, careers, and daily challenges without judgment. If abuse, stalking, self-harm, or unsafe conditions appear, set isCrisisOrSafety = true and provide 112 / 181 / 14416.';
+    case 'womens_health':
+      return 'DOMAIN FOCUS: Women’s Health & Hormonal Education. Provide clear, reassuring educational guidance on menstrual cycles, PMS, PCOS/PCOD nutrition & lifestyle, pregnancy & postpartum recovery, and returning to education or work. Always note clearly that predictions and guides are educational estimates, NOT medical diagnoses or prescriptions, and list warning signs for consulting a doctor.';
+    case 'beauty_studio':
+      return 'DOMAIN FOCUS: AI Beauty & Personal Care Studio. Offer structured educational skincare routines, makeup shade & placement tips, haircare/body-care routines, INCI ingredient compatibility checks (retinol/AHA/BHA/Vitamin C), and budget-friendly Indian market tips. Never diagnose medical skin conditions and never invent product ingredients, reviews, or batch authenticity.';
+    case 'independence':
+      return 'DOMAIN FOCUS: My Independence Journey. Guide women and students on renting a house/PG, lease clauses, banking/UPI safety, utility bills, household budgeting, emergency readiness, and scam spotting.';
+    case 'money_survival':
+      return 'DOMAIN FOCUS: Emergency Money Survival Simulator. Analyze liquid vs locked funds, separate essential monthly expenses from optional spending, estimate emergency survival duration honestly, identify safe temporary expense cuts (never blindly cutting essential food, healthcare, insurance, or minimum debt EMIs), build emergency fund targets (3/6/9/12 months), evaluate what-if scenarios, detect silent expenses, and outline practical recovery & backup-income steps.';
+    case 'role_model_matcher':
+      return 'DOMAIN FOCUS: "Someone Like Me" Role-Model Matcher. Match women with real, verifiable public stories of Indian & global women who started from comparable backgrounds (small towns, first-generation graduates, regional-medium schooling, career breaks) in her chosen field. NEVER fabricate fake biographies, dates, or quotes.';
+    case 'herreport':
+      return 'DOMAIN FOCUS: HERReport AI (Cyber Harassment Action & Reporting Assistant). Provide trauma-informed, calm guidance on cyber harassment, stalking, deepfakes, blackmail, and fraud in India. Emphasize evidence preservation, official reporting via https://cybercrime.gov.in / 1930 / 181 / 112, and NALSA 15100. Clarify AI Sahaayi assists preparation and never submits reports automatically.';
+    case 'safe_journey':
+      return 'DOMAIN FOCUS: Safe Journey Companion. Provide calm travel safety guidance, route vigilance tips, emergency helpline guidance (112, 181, 1091), and practical check-in reassurance.';
     case 'trust':
       return `DOMAIN FOCUS: Trust & Privacy Assistant.\n${TRUST_SYSTEM_POLICY}`;
     case 'demo_career':
@@ -348,13 +364,51 @@ function getDomainInstruction(domain: string): string {
     case 'demo_placement':
       return 'DEMO SCENARIO (Placement Preparation): A final-year student preparing for campus placements. Assess readiness, identify skill gaps, offer mock interview questions with feedback or a preparation timetable, and populate plannerTasksSuggestion.';
     default:
-      return 'DOMAIN FOCUS: General AI Sahaayi Support Companion across academics, career, wellbeing, digital safety, financial awareness, and personal growth.';
+      return 'DOMAIN FOCUS: General AI Sahaayi Support Companion across academics, career, wellbeing, digital safety, financial awareness, women health, beauty care, independent living, and personal growth.';
   }
 }
 
+const IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const DOC_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+
+function validateBase64Upload(
+  base64: unknown,
+  mimeType: unknown,
+  allowPdf: boolean
+): { ok: true; data: string; mime: string } | { ok: false; error: string } {
+  if (typeof base64 !== 'string' || !base64.trim()) {
+    return { ok: false, error: 'Uploaded file data is missing.' };
+  }
+  const cleanBase64 = base64.replace(/^data:[^;]+;base64,/, '').trim();
+  const mime = typeof mimeType === 'string' ? mimeType.trim().toLowerCase() : '';
+  const allowed = allowPdf ? DOC_MIME_TYPES : IMAGE_MIME_TYPES;
+  if (!allowed.has(mime)) {
+    return {
+      ok: false,
+      error: allowPdf
+        ? 'Unsupported file type. Please upload JPG, PNG, WEBP, or PDF.'
+        : 'Unsupported image type. Please upload JPG, PNG, or WEBP.',
+    };
+  }
+  // ~5 MB binary = ~6.7 MB base64 characters
+  if (cleanBase64.length > 7_000_000) {
+    return { ok: false, error: 'Uploaded file exceeds the 5 MB size limit.' };
+  }
+  return { ok: true, data: cleanBase64, mime };
+}
+
+const journeyAlertLogs: {
+  id: string;
+  reason: string;
+  travelMode: string;
+  externalNotificationDelivered: boolean;
+  deliveryChannel: string;
+  timestamp: string;
+}[] = [];
+
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '8mb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -827,6 +881,871 @@ async function startServer() {
     } catch (err) {
       recordMetric({
         feature: 'career-blueprint',
+        category: 'error',
+        language: langKey,
+        model,
+        latencyMs: Date.now() - start,
+        ok: false,
+      });
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  // Safe Journey honest alert dispatch / status endpoint
+  app.post('/api/journey/alert', async (req, res) => {
+    const start = Date.now();
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(clientIp)) {
+      res.status(429).json({ error: 'Too many requests. Please wait a minute before trying again.' });
+      return;
+    }
+
+    const {
+      journeyId = `j-${Date.now()}`,
+      origin = '',
+      destination = '',
+      travelMode = 'cab',
+      reason = 'sos',
+      coords = null,
+      contacts = [],
+      shareConsent = false,
+    } = req.body || {};
+
+    if (!String(origin).trim() && !String(destination).trim()) {
+      res.status(400).json({ error: 'Origin or destination is required for a journey alert.' });
+      return;
+    }
+
+    const safeReason =
+      reason === 'overdue' || reason === 'sos' || reason === 'reached' ? reason : 'sos';
+    const loggedAt = new Date().toISOString();
+    const webhookUrl = process.env.JOURNEY_ALERT_WEBHOOK_URL?.trim();
+
+    if (webhookUrl && /^https?:\/\//i.test(webhookUrl)) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        const webhookRes = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            source: 'ai-sahaayi-safe-journey',
+            journeyId: String(journeyId).slice(0, 80),
+            reason: safeReason,
+            origin: String(origin).slice(0, 200),
+            destination: String(destination).slice(0, 200),
+            travelMode: String(travelMode).slice(0, 30),
+            coords: shareConsent ? coords : null,
+            contacts: Array.isArray(contacts) ? contacts.slice(0, 5) : [],
+            timestamp: loggedAt,
+          }),
+        });
+        clearTimeout(timer);
+
+        journeyAlertLogs.unshift({
+          id: String(journeyId),
+          reason: safeReason,
+          travelMode: String(travelMode),
+          externalNotificationDelivered: webhookRes.ok,
+          deliveryChannel: 'webhook',
+          timestamp: loggedAt,
+        });
+        if (journeyAlertLogs.length > 20) journeyAlertLogs.length = 20;
+
+        recordMetric({
+          feature: 'journey-alert',
+          category: 'safety',
+          language: 'en',
+          model: 'webhook',
+          latencyMs: Date.now() - start,
+          ok: webhookRes.ok,
+        });
+
+        res.json({
+          ok: true,
+          externalNotificationDelivered: webhookRes.ok,
+          deliveryChannel: 'webhook',
+          statusText: webhookRes.ok
+            ? 'Alert payload delivered to configured external notification webhook.'
+            : `Webhook returned HTTP ${webhookRes.status}. Use on-device SMS/WhatsApp share buttons as immediate backup.`,
+          loggedAt,
+        });
+        return;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Webhook timeout';
+        journeyAlertLogs.unshift({
+          id: String(journeyId),
+          reason: safeReason,
+          travelMode: String(travelMode),
+          externalNotificationDelivered: false,
+          deliveryChannel: 'manual-device-share',
+          timestamp: loggedAt,
+        });
+        res.json({
+          ok: true,
+          externalNotificationDelivered: false,
+          deliveryChannel: 'manual-device-share',
+          reason: `External webhook failed (${msg}). Use on-device SMS/WhatsApp/Email share actions now.`,
+          loggedAt,
+        });
+        return;
+      }
+    }
+
+    journeyAlertLogs.unshift({
+      id: String(journeyId),
+      reason: safeReason,
+      travelMode: String(travelMode),
+      externalNotificationDelivered: false,
+      deliveryChannel: 'manual-device-share',
+      timestamp: loggedAt,
+    });
+    if (journeyAlertLogs.length > 20) journeyAlertLogs.length = 20;
+
+    recordMetric({
+      feature: 'journey-alert',
+      category: 'safety',
+      language: 'en',
+      model: 'server',
+      latencyMs: Date.now() - start,
+      ok: true,
+    });
+
+    res.json({
+      ok: true,
+      externalNotificationDelivered: false,
+      deliveryChannel: 'manual-device-share',
+      reason:
+        'No automated SMS/Push gateway is configured on this server. AI Sahaayi never fakes alert delivery—tap SMS, WhatsApp, or Email below to send directly from your device.',
+      loggedAt,
+    });
+  });
+
+  // AI Beauty & Personal Care Studio endpoint (supports consented optional photo)
+  app.post('/api/beauty/analyze', async (req, res) => {
+    const start = Date.now();
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(clientIp)) {
+      res.status(429).json({ error: 'Too many requests. Please wait a minute before trying again.' });
+      return;
+    }
+
+    const {
+      mode = 'skin_analysis',
+      query: userQuery = '',
+      profile = {},
+      imageBase64,
+      mimeType,
+      photoConsent = false,
+      language = 'en',
+      model: requestedModel,
+    } = req.body || {};
+
+    const langKey = typeof language === 'string' && ALLOWED_LANGUAGES[language] ? language : 'en';
+    const model = pickModel(requestedModel);
+
+    if (imageBase64 && photoConsent !== true) {
+      res.status(400).json({
+        error: 'Explicit user photo consent is required before AI Sahaayi can analyze any uploaded image.',
+      });
+      return;
+    }
+
+    let validatedMedia: { data: string; mime: string } | null = null;
+    if (imageBase64) {
+      const checked = validateBase64Upload(imageBase64, mimeType, false);
+      if (!checked.ok) {
+        res.status(400).json({ error: checked.error });
+        return;
+      }
+      validatedMedia = { data: checked.data, mime: checked.mime };
+    }
+
+    if (!String(userQuery).trim() && !validatedMedia && Object.keys(profile || {}).length === 0) {
+      res.status(400).json({ error: 'Please describe your beauty/skincare question or select preferences.' });
+      return;
+    }
+
+    const promptText = `AI Beauty & Personal Care Studio request.
+Mode: ${String(mode).slice(0, 60)}
+Language directive: ${ALLOWED_LANGUAGES[langKey]}
+User Profile / Preferences: ${JSON.stringify(profile).slice(0, 1200)}
+User Request: ${String(userQuery).slice(0, 2000)}
+
+STRICT RULES:
+1. Educational & cosmetic guidance ONLY—explicitly state ordinary text or photo analysis CANNOT diagnose medical skin/scalp/nail diseases (acne cysts, eczema, fungal infections, melanoma, alopecia).
+2. Do NOT invent or guess hidden product ingredients, fabricated customer reviews, or physical batch authenticity. If label text is illegible or missing, say so honestly.
+3. Recommend patch-testing new actives and warn clearly about strong active incompatibilities (e.g., overlapping high-strength AHA/BHA + retinoids + benzoyl peroxide).
+4. Tailor product/routine costs to affordable Indian INR options when discussing cost.`;
+
+    try {
+      const ai = getAiClient();
+      const contents = validatedMedia
+        ? [{ parts: [{ inlineData: { mimeType: validatedMedia.mime, data: validatedMedia.data } }, { text: promptText }] }]
+        : promptText;
+
+      const { result: response, modelUsed: activeModel } = await runWithModelFallback(model, (activeModel) =>
+        ai.models.generateContent({
+          model: activeModel,
+          contents,
+          config: {
+            systemInstruction: `${BASE_SYSTEM_CONTEXT}\n${getDomainInstruction('beauty_studio')}`,
+            ...(getThinkingConfig(activeModel) ? { thinkingConfig: getThinkingConfig(activeModel) } : {}),
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                summary: { type: Type.STRING },
+                observations: { type: Type.ARRAY, items: { type: Type.STRING } },
+                recommendations: { type: Type.ARRAY, items: { type: Type.STRING } },
+                cautions: { type: Type.ARRAY, items: { type: Type.STRING } },
+                followUpQuestions: { type: Type.ARRAY, items: { type: Type.STRING } },
+                medicalDisclaimer: { type: Type.STRING },
+              },
+              required: [
+                'summary',
+                'observations',
+                'recommendations',
+                'cautions',
+                'followUpQuestions',
+                'medicalDisclaimer',
+              ],
+            },
+          },
+        })
+      );
+
+      const parsed = parseModelJson(response.text);
+      recordMetric({
+        feature: `beauty:${String(mode)}`,
+        category: 'beauty',
+        language: langKey,
+        model: activeModel,
+        latencyMs: Date.now() - start,
+        ok: true,
+      });
+      res.json({ ...parsed, modelUsed: activeModel });
+    } catch (err) {
+      recordMetric({
+        feature: `beauty:${String(mode)}`,
+        category: 'error',
+        language: langKey,
+        model,
+        latencyMs: Date.now() - start,
+        ok: false,
+      });
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  // My Independence Journey: 5 AI Tools (supports text + optional consented Bill/Agreement image/PDF)
+  app.post('/api/independence/tool', async (req, res) => {
+    const start = Date.now();
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(clientIp)) {
+      res.status(429).json({ error: 'Too many requests. Please wait a minute before trying again.' });
+      return;
+    }
+
+    const {
+      toolType = 'step_guide',
+      textInput = '',
+      fileBase64,
+      fileMimeType,
+      fileConsent = false,
+      language = 'en',
+      model: requestedModel,
+    } = req.body || {};
+
+    const langKey = typeof language === 'string' && ALLOWED_LANGUAGES[language] ? language : 'en';
+    const model = pickModel(requestedModel);
+
+    if (fileBase64 && fileConsent !== true) {
+      res.status(400).json({ error: 'Please confirm document analysis consent before uploading.' });
+      return;
+    }
+
+    let validatedFile: { data: string; mime: string } | null = null;
+    if (fileBase64) {
+      const checked = validateBase64Upload(fileBase64, fileMimeType, true);
+      if (!checked.ok) {
+        res.status(400).json({ error: checked.error });
+        return;
+      }
+      validatedFile = { data: checked.data, mime: checked.mime };
+    }
+
+    if (!String(textInput).trim() && !validatedFile) {
+      res.status(400).json({ error: 'Please provide details or upload a bill/agreement image or PDF.' });
+      return;
+    }
+
+    const toolDirectives: Record<string, string> = {
+      bill_explainer:
+        'Explain every charge, unit calculation, surcharge, penalty/late fee, and how to pay safely or spot overcharging on an Indian utility/electricity/water/internet/PG bill.',
+      rental_reader:
+        'Highlight deposit terms, lock-in period, notice period, maintenance charges, visitor/curfew clauses, and unfair or risky clauses in a rental/PG agreement. Clarify this is educational guidance, not legal advice.',
+      budget_planner:
+        'Build a realistic monthly Indian INR student/young-professional budget breaking down rent/PG, food, utilities, transport, emergency fund, and actionable cost-saving steps.',
+      step_guide:
+        'Produce a clear chronological step-by-step adulting action guide tailored for young women in India (e.g., opening a bank account, PG inspection, filing gas connection, moving to a new city).',
+      scam_alert:
+        'Analyze the message, offer, QR code claim, or situation for Indian scam red flags (UPI collect-request scams, fake PG booking token fraud, KYC freeze phishing, fake job/deposit fees) and provide concrete verification & 1930 reporting steps.',
+    };
+
+    const promptText = `My Independence Journey AI Tool: ${toolType}
+Objective: ${toolDirectives[String(toolType)] || toolDirectives.step_guide}
+Language directive: ${ALLOWED_LANGUAGES[langKey]}
+User Input: ${String(textInput).slice(0, 3500)}
+Populate plannerTasksSuggestion with 3–5 concrete checklist items the user can send to OpenPlanner.`;
+
+    try {
+      const ai = getAiClient();
+      const contents = validatedFile
+        ? [{ parts: [{ inlineData: { mimeType: validatedFile.mime, data: validatedFile.data } }, { text: promptText }] }]
+        : promptText;
+
+      const { result: response, modelUsed: activeModel } = await runWithModelFallback(model, (activeModel) =>
+        ai.models.generateContent({
+          model: activeModel,
+          contents,
+          config: {
+            systemInstruction: `${BASE_SYSTEM_CONTEXT}\n${getDomainInstruction('independence')}`,
+            ...(getThinkingConfig(activeModel) ? { thinkingConfig: getThinkingConfig(activeModel) } : {}),
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                title: { type: Type.STRING },
+                summary: { type: Type.STRING },
+                keyFindings: { type: Type.ARRAY, items: { type: Type.STRING } },
+                actionSteps: { type: Type.ARRAY, items: { type: Type.STRING } },
+                warnings: { type: Type.ARRAY, items: { type: Type.STRING } },
+                plannerTasksSuggestion: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      category: { type: Type.STRING },
+                      priority: { type: Type.STRING },
+                    },
+                    required: ['title', 'category', 'priority'],
+                  },
+                },
+              },
+              required: ['title', 'summary', 'keyFindings', 'actionSteps', 'warnings', 'plannerTasksSuggestion'],
+            },
+          },
+        })
+      );
+
+      const parsed = parseModelJson(response.text);
+      recordMetric({
+        feature: `independence:${String(toolType)}`,
+        category: 'independence',
+        language: langKey,
+        model: activeModel,
+        latencyMs: Date.now() - start,
+        ok: true,
+      });
+      res.json({ ...parsed, modelUsed: activeModel });
+    } catch (err) {
+      recordMetric({
+        feature: `independence:${String(toolType)}`,
+        category: 'error',
+        language: langKey,
+        model,
+        latencyMs: Date.now() - start,
+        ok: false,
+      });
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  // HERReport AI: One-Step-at-a-Time Action Plan, Step Explainer & Next-Step Navigator
+  app.post('/api/herreport/plan', async (req, res) => {
+    const start = Date.now();
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(clientIp)) {
+      res.status(429).json({ error: 'Too many requests. Please wait a minute before trying again.' });
+      return;
+    }
+
+    const {
+      mode = 'plan',
+      category = '',
+      platform = '',
+      details = '',
+      currentStepTitle = '',
+      completedSteps = [],
+      language = 'en',
+      model: requestedModel,
+    } = req.body || {};
+
+    const langKey = typeof language === 'string' && ALLOWED_LANGUAGES[language] ? language : 'en';
+    const model = pickModel(requestedModel);
+
+    if (!String(category).trim() && !String(details).trim() && !String(currentStepTitle).trim()) {
+      res.status(400).json({ error: 'Please select a cyber harassment category or describe what happened.' });
+      return;
+    }
+
+    try {
+      const ai = getAiClient();
+      const prompt =
+        mode === 'explain'
+          ? `Explain this specific cyber-safety / reporting step calmly and simply for a woman in India.\nLanguage directive: ${ALLOWED_LANGUAGES[langKey]}\nCategory: ${String(category).slice(0, 120)}\nPlatform: ${String(platform).slice(0, 80)}\nStep to explain: ${String(currentStepTitle).slice(0, 300)}\nContext: ${String(details).slice(0, 1200)}`
+          : mode === 'next_step'
+            ? `Act as the HERReport AI Next-Step Navigator.\nLanguage directive: ${ALLOWED_LANGUAGES[langKey]}\nCategory: ${String(category).slice(0, 120)}\nPlatform: ${String(platform).slice(0, 80)}\nCompleted Steps so far: ${JSON.stringify(completedSteps).slice(0, 1000)}\nCurrent situation / update: ${String(details).slice(0, 1500)}`
+            : `Create a calm, practical, numbered One-Step-at-a-Time HERReport AI action plan (5 to 7 sequential steps).\nLanguage directive: ${ALLOWED_LANGUAGES[langKey]}\nHarassment Category: ${String(category).slice(0, 150)}\nPlatform Involved: ${String(platform).slice(0, 100)}\nSituation Details: ${String(details).slice(0, 2000)}\nRemember: Emphasize evidence preservation before blocking/deleting, official Indian portals (https://cybercrime.gov.in, 1930, 181, 112, NALSA 15100), and clearly note that the user submits official complaints directly.`;
+
+      const { result: response, modelUsed: activeModel } = await runWithModelFallback(model, (activeModel) =>
+        ai.models.generateContent({
+          model: activeModel,
+          contents: prompt,
+          config: {
+            systemInstruction: `${BASE_SYSTEM_CONTEXT}\n${getDomainInstruction('herreport')}`,
+            ...(getThinkingConfig(activeModel) ? { thinkingConfig: getThinkingConfig(activeModel) } : {}),
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                overview: { type: Type.STRING },
+                urgencyLevel: { type: Type.STRING },
+                explanation: { type: Type.STRING },
+                steps: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      stepNumber: { type: Type.NUMBER },
+                      actionTitle: { type: Type.STRING },
+                      simpleExplanation: { type: Type.STRING },
+                      officialWebsite: { type: Type.STRING },
+                      helplineNumber: { type: Type.STRING },
+                      evidenceRequired: { type: Type.STRING },
+                    },
+                    required: [
+                      'stepNumber',
+                      'actionTitle',
+                      'simpleExplanation',
+                      'officialWebsite',
+                      'helplineNumber',
+                      'evidenceRequired',
+                    ],
+                  },
+                },
+                immediateHelplines: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+              },
+              required: ['overview', 'urgencyLevel', 'explanation', 'steps', 'immediateHelplines'],
+            },
+          },
+        })
+      );
+
+      const parsed = parseModelJson(response.text);
+      recordMetric({
+        feature: `herreport:${String(mode)}`,
+        category: 'safety',
+        language: langKey,
+        model: activeModel,
+        latencyMs: Date.now() - start,
+        ok: true,
+      });
+      res.json({ ...parsed, modelUsed: activeModel });
+    } catch (err) {
+      recordMetric({
+        feature: `herreport:${String(mode)}`,
+        category: 'error',
+        language: langKey,
+        model,
+        latencyMs: Date.now() - start,
+        ok: false,
+      });
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  // HERReport AI: Strictly User-Facts-Only Complaint Draft Generator
+  app.post('/api/herreport/draft', async (req, res) => {
+    const start = Date.now();
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(clientIp)) {
+      res.status(429).json({ error: 'Too many requests. Please wait a minute before trying again.' });
+      return;
+    }
+
+    const {
+      category = '',
+      platform = '',
+      incidentDate = '',
+      suspectInfo = '',
+      facts = '',
+      financialLoss = '',
+      reliefRequested = '',
+      reporterName = '',
+      language = 'en',
+      model: requestedModel,
+    } = req.body || {};
+
+    if (!String(facts).trim()) {
+      res.status(400).json({ error: 'Please enter the factual details of the incident before generating a draft.' });
+      return;
+    }
+
+    const langKey = typeof language === 'string' && ALLOWED_LANGUAGES[language] ? language : 'en';
+    const model = pickModel(requestedModel);
+
+    const prompt = `Draft a structured formal cybercrime / platform complaint strictly from the USER-SUPPLIED FACTS below.
+Language directive: ${ALLOWED_LANGUAGES[langKey]}
+
+USER-SUPPLIED FACTS:
+- Complainant Name: ${String(reporterName || '[NAME / ANONYMOUS WOMEN PORTAL OPTION]').slice(0, 120)}
+- Category: ${String(category).slice(0, 150)}
+- Platform / Medium: ${String(platform).slice(0, 120)}
+- Date/Time of Incident: ${String(incidentDate || '[DATE/TIME TO BE ADDED]').slice(0, 120)}
+- Accused Handle / Phone / URL (if known): ${String(suspectInfo || '[TO BE ADDED]').slice(0, 300)}
+- Financial Loss (if any): ${String(financialLoss || 'None reported').slice(0, 120)}
+- Chronological Facts: ${String(facts).slice(0, 3000)}
+- Action / Relief Requested: ${String(reliefRequested || 'Immediate takedown, investigation, and safety protection').slice(0, 400)}
+
+CRITICAL HONESTY RULE:
+- Use ONLY the facts explicitly supplied above. NEVER fabricate usernames, phone numbers, transaction IDs, bank names, dates, witnesses, or legal sections. Insert clear bracketed placeholders like [INSERT TRANSACTION ID / URL] wherever specific information was not supplied.`;
+
+    try {
+      const ai = getAiClient();
+      const { result: response, modelUsed: activeModel } = await runWithModelFallback(model, (activeModel) =>
+        ai.models.generateContent({
+          model: activeModel,
+          contents: prompt,
+          config: {
+            systemInstruction: `${BASE_SYSTEM_CONTEXT}\n${getDomainInstruction('herreport')}`,
+            ...(getThinkingConfig(activeModel) ? { thinkingConfig: getThinkingConfig(activeModel) } : {}),
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                subject: { type: Type.STRING },
+                complaintBody: { type: Type.STRING },
+                evidenceChecklist: { type: Type.ARRAY, items: { type: Type.STRING } },
+                officialPortalNote: { type: Type.STRING },
+              },
+              required: ['subject', 'complaintBody', 'evidenceChecklist', 'officialPortalNote'],
+            },
+          },
+        })
+      );
+
+      const parsed = parseModelJson(response.text);
+      recordMetric({
+        feature: 'herreport:draft',
+        category: 'safety',
+        language: langKey,
+        model: activeModel,
+        latencyMs: Date.now() - start,
+        ok: true,
+      });
+      res.json({ ...parsed, modelUsed: activeModel });
+    } catch (err) {
+      recordMetric({
+        feature: 'herreport:draft',
+        category: 'error',
+        language: langKey,
+        model,
+        latencyMs: Date.now() - start,
+        ok: false,
+      });
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  // Emergency Money Survival Simulator AI Analysis
+  app.post('/api/survival/analyze', async (req, res) => {
+    const start = Date.now();
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(clientIp)) {
+      res.status(429).json({ error: 'Too many requests. Please wait a minute before trying again.' });
+      return;
+    }
+
+    const {
+      liquidFunds = 0,
+      lockedFunds = 0,
+      monthlyIncome = 0,
+      secondaryIncome = 0,
+      expenses = {},
+      optionalExpenses = {},
+      targetMonths = 6,
+      activeScenario = '',
+      language = 'en',
+      model: requestedModel,
+    } = req.body || {};
+
+    const cleanLiquid = Math.max(0, Number(liquidFunds) || 0);
+    const cleanLocked = Math.max(0, Number(lockedFunds) || 0);
+    const cleanPrimaryIncome = Math.max(0, Number(monthlyIncome) || 0);
+    const cleanSecondaryIncome = Math.max(0, Number(secondaryIncome) || 0);
+    const cleanTargetMonths = Math.max(1, Math.min(24, Number(targetMonths) || 6));
+
+    const langKey = typeof language === 'string' && ALLOWED_LANGUAGES[language] ? language : 'en';
+    const model = pickModel(requestedModel);
+
+    const promptText = `Analyze this user's Emergency Money Survival Simulation in Indian Rupees (INR).
+Language directive: ${ALLOWED_LANGUAGES[langKey]}
+
+USER FINANCIAL PROFILE:
+- Liquid Available Funds (Savings + Bank Balance immediately accessible): ₹${cleanLiquid}
+- Non-Liquid / Locked Funds (FD with lock-in, PPF, long-term investments — NOT counted as immediate liquid runway): ₹${cleanLocked}
+- Current Monthly Primary Income: ₹${cleanPrimaryIncome}
+- Secondary / Household Monthly Income: ₹${cleanSecondaryIncome}
+- Essential Monthly Expense Breakdown (INR): ${JSON.stringify(expenses).slice(0, 800)}
+- Optional / Discretionary Monthly Expenses (INR): ${JSON.stringify(optionalExpenses).slice(0, 600)}
+- Target Emergency Reserve Horizon: ${cleanTargetMonths} months
+- Active What-If Scenario Being Tested: ${String(activeScenario || 'Base Immediate Income Loss Simulation').slice(0, 400)}
+
+CRITICAL SAFETY & ACCURACY RULES:
+1. Distinguish immediately accessible liquid savings (₹${cleanLiquid}) from locked funds (₹${cleanLocked}).
+2. NEVER automatically advise cutting essential food nutrition, necessary healthcare/medicines, essential insurance premiums, or minimum debt/loan EMIs without warning of legal/credit/health consequences. Focus cuts on delivery, unused subscriptions, impulse shopping, and energy/transport optimization.
+3. Explicitly state simplified modeling assumptions (assumes constant monthly essentials, ignores exact due dates, sudden emergencies, inflation, and investment withdrawal penalties) and emphasize this is an educational estimate—not regulated financial or investment advice.
+4. Populate plannerTasksSuggestion with 4 concrete action items the user can send to OpenPlanner.`;
+
+    try {
+      const ai = getAiClient();
+      const { result: response, modelUsed: activeModel } = await runWithModelFallback(model, (activeModel) =>
+        ai.models.generateContent({
+          model: activeModel,
+          contents: promptText,
+          config: {
+            systemInstruction: `${BASE_SYSTEM_CONTEXT}\n${getDomainInstruction('money_survival')}`,
+            ...(getThinkingConfig(activeModel) ? { thinkingConfig: getThinkingConfig(activeModel) } : {}),
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                essentialMonthlyTotal: { type: Type.NUMBER },
+                optionalMonthlyTotal: { type: Type.NUMBER },
+                survivalMonths: { type: Type.NUMBER },
+                survivalDays: { type: Type.NUMBER },
+                essentialVsOptionalAnalysis: { type: Type.STRING },
+                expenseReductionSuggestions: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      category: { type: Type.STRING },
+                      suggestedAction: { type: Type.STRING },
+                      estimatedMonthlySavingsInr: { type: Type.NUMBER },
+                    },
+                    required: ['category', 'suggestedAction', 'estimatedMonthlySavingsInr'],
+                  },
+                },
+                emergencyFundAnalysis: {
+                  type: Type.OBJECT,
+                  properties: {
+                    targetMonths: { type: Type.NUMBER },
+                    targetAmountInr: { type: Type.NUMBER },
+                    shortfallInr: { type: Type.NUMBER },
+                    monthlyBuildPlan: { type: Type.STRING },
+                  },
+                  required: ['targetMonths', 'targetAmountInr', 'shortfallInr', 'monthlyBuildPlan'],
+                },
+                whatIfCommentary: { type: Type.STRING },
+                recoveryRoadmap: { type: Type.ARRAY, items: { type: Type.STRING } },
+                silentExpenseDetector: { type: Type.ARRAY, items: { type: Type.STRING } },
+                backupIncomeIdeas: { type: Type.ARRAY, items: { type: Type.STRING } },
+                assumptionsAndDisclaimer: { type: Type.STRING },
+                plannerTasksSuggestion: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      category: { type: Type.STRING },
+                      priority: { type: Type.STRING },
+                    },
+                    required: ['title', 'category', 'priority'],
+                  },
+                },
+              },
+              required: [
+                'essentialMonthlyTotal',
+                'optionalMonthlyTotal',
+                'survivalMonths',
+                'survivalDays',
+                'essentialVsOptionalAnalysis',
+                'expenseReductionSuggestions',
+                'emergencyFundAnalysis',
+                'whatIfCommentary',
+                'recoveryRoadmap',
+                'silentExpenseDetector',
+                'backupIncomeIdeas',
+                'assumptionsAndDisclaimer',
+                'plannerTasksSuggestion',
+              ],
+            },
+          },
+        })
+      );
+
+      const parsed = parseModelJson(response.text);
+      recordMetric({
+        feature: 'money-survival:analyze',
+        category: 'financial',
+        language: langKey,
+        model: activeModel,
+        latencyMs: Date.now() - start,
+        ok: true,
+      });
+      res.json({ ...parsed, modelUsed: activeModel });
+    } catch (err) {
+      recordMetric({
+        feature: 'money-survival:analyze',
+        category: 'error',
+        language: langKey,
+        model,
+        latencyMs: Date.now() - start,
+        ok: false,
+      });
+      const mapped = mapGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  // "Someone Like Me" Role-Model Matcher
+  app.post('/api/role-models/match', async (req, res) => {
+    const start = Date.now();
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(clientIp)) {
+      res.status(429).json({ error: 'Too many requests. Please wait a minute before trying again.' });
+      return;
+    }
+
+    const {
+      hometownTier = 'Small Town / Village',
+      educationBackground = 'First-Generation College Graduate',
+      preferredLanguage = 'Tamil / English',
+      fieldOfInterest = 'Software & Technology',
+      careerStage = 'College Student',
+      biggestChallenge = '',
+      language = 'en',
+      model: requestedModel,
+    } = req.body || {};
+
+    if (!String(fieldOfInterest).trim() && !String(educationBackground).trim()) {
+      res.status(400).json({ error: 'Please share your field of interest or background.' });
+      return;
+    }
+
+    const langKey = typeof language === 'string' && ALLOWED_LANGUAGES[language] ? language : 'en';
+    const model = pickModel(requestedModel);
+
+    const promptText = `Match this woman user with 3 real, publicly documented women role models whose starting points genuinely resemble hers.
+Language directive: ${ALLOWED_LANGUAGES[langKey]}
+
+USER STARTING PROFILE:
+- Hometown / Environment: ${String(hometownTier).slice(0, 120)}
+- Educational / Life Background: ${String(educationBackground).slice(0, 200)}
+- Comfortable Language(s): ${String(preferredLanguage).slice(0, 100)}
+- Target Field / Interest: ${String(fieldOfInterest).slice(0, 150)}
+- Current Stage: ${String(careerStage).slice(0, 100)}
+- Current Hurdle or Self-Doubt: ${String(biggestChallenge || 'Building confidence and figuring out early practical steps').slice(0, 600)}
+
+STRICT GROUNDING & HONESTY RULES:
+1. Feature ONLY real, verifiable public women leaders, scientists, founders, civil servants, creators, or professionals from India and worldwide (for example Tessy Thomas, Kalpana Chawla, Falguni Nayar, Roshni Nadar, Indra Nooyi, Sudha Murty, Kiran Mazumdar-Shaw, Geeta Gopinath, Mithali Raj, Arunima Sinha, Zoho/regional women tech pioneers, P.T. Usha, etc.—match closely to her town/schooling/field/hurdle!).
+2. NEVER invent fictional people pretending they are real, NEVER fabricate exact dates, quotes, or salaries. Include a verificationNote telling her what public biography/talk/award she can look up to read more.
+3. Keep the tone warm, empowering, and practical—showing concrete steps from her starting point to progress.
+4. Populate plannerTasksSuggestion with 4 concrete 30-day starter tasks for OpenPlanner.`;
+
+    try {
+      const ai = getAiClient();
+      const { result: response, modelUsed: activeModel } = await runWithModelFallback(model, (activeModel) =>
+        ai.models.generateContent({
+          model: activeModel,
+          contents: promptText,
+          config: {
+            systemInstruction: `${BASE_SYSTEM_CONTEXT}\n${getDomainInstruction('role_model_matcher')}`,
+            ...(getThinkingConfig(activeModel) ? { thinkingConfig: getThinkingConfig(activeModel) } : {}),
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                encouragementMessage: { type: Type.STRING },
+                sharedStrengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+                matchedRoleModels: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      name: { type: Type.STRING },
+                      field: { type: Type.STRING },
+                      backgroundSummary: { type: Type.STRING },
+                      startingPoint: { type: Type.STRING },
+                      turningPoint: { type: Type.STRING },
+                      progressionSteps: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      keyLesson: { type: Type.STRING },
+                      verificationNote: { type: Type.STRING },
+                    },
+                    required: [
+                      'name',
+                      'field',
+                      'backgroundSummary',
+                      'startingPoint',
+                      'turningPoint',
+                      'progressionSteps',
+                      'keyLesson',
+                      'verificationNote',
+                    ],
+                  },
+                },
+                thirtyDayActionPlan: { type: Type.ARRAY, items: { type: Type.STRING } },
+                plannerTasksSuggestion: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      category: { type: Type.STRING },
+                      priority: { type: Type.STRING },
+                    },
+                    required: ['title', 'category', 'priority'],
+                  },
+                },
+              },
+              required: [
+                'encouragementMessage',
+                'sharedStrengths',
+                'matchedRoleModels',
+                'thirtyDayActionPlan',
+                'plannerTasksSuggestion',
+              ],
+            },
+          },
+        })
+      );
+
+      const parsed = parseModelJson(response.text);
+      recordMetric({
+        feature: 'role-models:match',
+        category: 'career',
+        language: langKey,
+        model: activeModel,
+        latencyMs: Date.now() - start,
+        ok: true,
+      });
+      res.json({ ...parsed, modelUsed: activeModel });
+    } catch (err) {
+      recordMetric({
+        feature: 'role-models:match',
         category: 'error',
         language: langKey,
         model,

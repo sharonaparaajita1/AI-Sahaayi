@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   addDoc,
   collection,
@@ -13,6 +13,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { useAuth } from './contexts/AuthContext';
+import { usePreferences } from './contexts/PreferencesContext';
 import {
   CategoryKey,
   DEFAULT_VERIFIED_RESOURCES,
@@ -21,12 +22,16 @@ import {
   PageId,
   PlannerGoal,
   PlannerTask,
+  SafeJourneyAlertState,
   SavedItem,
+  TrustedContact,
+  UNIFIED_NAV_ITEMS,
   VerifiedResource,
 } from './data/sahaayiData';
 import { db, handleFirestoreError, OperationType } from './firebase';
+import { getExtText } from './i18n/moduleTranslations';
 import { LANGUAGE_OPTIONS, Language } from './i18n/translations';
-import { safeJsonParse } from './utils/safeJson';
+import { safeFetchJson, safeJsonParse } from './utils/safeJson';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { HomeView } from './components/HomeView';
@@ -44,34 +49,98 @@ import { AdminTrustView } from './components/AdminTrustView';
 import { AdminDashboardView } from './components/AdminDashboardView';
 import { GlobalSearchModal, SessionPrivacyDrawer } from './components/SearchAndSessionModals';
 import { AuthModal } from './components/AuthModal';
+import { SafeJourneyView } from './components/SafeJourneyView';
+import { WomensHealthView } from './components/WomensHealthView';
+import { AskAkkaDidiView } from './components/AskAkkaDidiView';
+import { BeautyStudioView } from './components/BeautyStudioView';
+import { IndependenceJourneyView } from './components/IndependenceJourneyView';
+import { HerReportView } from './components/HerReportView';
+import { VoiceAssistantView } from './components/VoiceAssistantView';
+import { SettingsLanguageView } from './components/SettingsLanguageView';
+import { MoneySurvivalView } from './components/MoneySurvivalView';
+import { RoleModelMatcherView } from './components/RoleModelMatcherView';
 
 const LANG_STORAGE_KEY = 'ai_sahaayi_language';
 const GUEST_TASKS_KEY = 'ai_sahaayi_guest_tasks_v2';
 const GUEST_GOALS_KEY = 'ai_sahaayi_guest_goals_v2';
 const GUEST_SAVED_KEY = 'ai_sahaayi_guest_saved_v2';
+const TRUSTED_CONTACTS_KEY = 'ai_sahaayi_trusted_contacts_v1';
+const ACTIVE_JOURNEY_KEY = 'ai_sahaayi_active_journey_v1';
 
-function playCompletionChime() {
+const VALID_PAGE_IDS = new Set<PageId>([
+  'home',
+  'ai-assistant',
+  'academic-assistance',
+  'career-guidance',
+  'womens-safety',
+  'safe-journey',
+  'womens-health',
+  'akka-didi',
+  'beauty-studio',
+  'independence-journey',
+  'money-survival',
+  'role-model-matcher',
+  'herreport-ai',
+  'mood-wellbeing',
+  'voice-assistant',
+  'settings-language',
+  'interactive-planner',
+  'student-hub',
+  'modules-and-student-hub',
+  'verified-resources',
+  'saved-items',
+  'demo-scenarios',
+  'admin-and-trust',
+  'admin-dashboard',
+]);
+
+const DEFAULT_JOURNEY_STATE: SafeJourneyAlertState = {
+  active: false,
+  journeyId: '',
+  origin: '',
+  destination: '',
+  travelMode: 'cab',
+  expectedMinutes: 30,
+  startedAt: '',
+  deadlineAt: 0,
+  secondsLeft: 0,
+  status: 'completed',
+  shareConsent: false,
+  selectedContactIds: [],
+  coords: null,
+};
+
+interface DispatchResult {
+  externalNotificationDelivered: boolean;
+  deliveryChannel: string;
+  statusText?: string;
+  reason?: string;
+  loggedAt: string;
+}
+
+function getInitialHashPage(): PageId {
   try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = 528;
-    gain.gain.setValueAtTime(0.001, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + 0.08);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.9);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.95);
-    setTimeout(() => void ctx.close(), 1100);
+    const raw = window.location.hash.replace(/^#\/?/, '').trim() as PageId;
+    if (VALID_PAGE_IDS.has(raw)) return raw;
   } catch {
-    // ignore WebAudio restrictions
+    // ignore
   }
+  return 'home';
+}
+
+function getCategoryForRoute(page: PageId, fallback: CategoryKey): CategoryKey {
+  if (page === 'academic-assistance') return 'academics';
+  if (page === 'career-guidance') return 'career';
+  if (page === 'womens-safety') return 'safety';
+  if (page === 'mood-wellbeing') return 'wellbeing';
+  return fallback;
+}
+
+function formatCountdownMmSs(totalSec: number): string {
+  const s = Math.max(0, totalSec);
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
 function toIsoDateString(val: unknown): string {
@@ -90,6 +159,23 @@ function loadGuestArray<T>(key: string, fallback: T[]): T[] {
   }
 }
 
+function loadInitialJourneyState(): SafeJourneyAlertState {
+  try {
+    const raw = localStorage.getItem(ACTIVE_JOURNEY_KEY);
+    if (!raw) return DEFAULT_JOURNEY_STATE;
+    const parsed = safeJsonParse<SafeJourneyAlertState>(raw, DEFAULT_JOURNEY_STATE);
+    if (!parsed.active) return DEFAULT_JOURNEY_STATE;
+    const secs = Math.max(0, Math.floor((parsed.deadlineAt - Date.now()) / 1000));
+    return {
+      ...parsed,
+      secondsLeft: secs,
+      status: secs === 0 && parsed.status === 'active' ? 'overdue' : parsed.status,
+    };
+  } catch {
+    return DEFAULT_JOURNEY_STATE;
+  }
+}
+
 export default function App() {
   const {
     user,
@@ -100,9 +186,21 @@ export default function App() {
     refreshUserVerification,
     updatePreferredLanguage,
   } = useAuth();
+  const { soundEnabled, playSoftTone } = usePreferences();
 
-  const [activePage, setActivePage] = useState<PageId>('home');
-  const [activeModuleCategory, setActiveModuleCategory] = useState<CategoryKey>('academics');
+  const initialPage = getInitialHashPage();
+  const [activePage, setActivePage] = useState<PageId>(initialPage);
+  const [navHistory, setNavHistory] = useState<PageId[]>([initialPage]);
+  const [activeModuleCategory, setActiveModuleCategory] = useState<CategoryKey>(() =>
+    getCategoryForRoute(initialPage, 'academics')
+  );
+  const [dirtyPages, setDirtyPages] = useState<Record<string, boolean>>({});
+  const [pendingNavTarget, setPendingNavTarget] = useState<{
+    page: PageId;
+    category?: CategoryKey;
+    popFromHistory?: boolean;
+  } | null>(null);
+
   const [language, setLanguage] = useState<Language>(() => {
     try {
       const stored = localStorage.getItem(LANG_STORAGE_KEY) as Language | null;
@@ -117,7 +215,7 @@ export default function App() {
   const [chatMessages, setChatMessages] = useState<AssistantChatMessage[]>([]);
   const [pendingAssistantPrompt, setPendingAssistantPrompt] = useState<string | null>(null);
 
-  // User data states (Firestore-synced when signed-in & verified; local guest otherwise)
+  // User data states
   const [tasks, setTasks] = useState<PlannerTask[]>(() =>
     loadGuestArray<PlannerTask>(GUEST_TASKS_KEY, INITIAL_GUEST_TASKS)
   );
@@ -129,6 +227,14 @@ export default function App() {
   );
   const [focusSessions, setFocusSessions] = useState<FocusSession[]>([]);
   const [moodEntries, setMoodEntries] = useState<MoodEntry[]>([]);
+
+  // Safe Journey Lifted State (persists timer across all routes + reloads)
+  const [trustedContacts, setTrustedContacts] = useState<TrustedContact[]>(() =>
+    loadGuestArray<TrustedContact>(TRUSTED_CONTACTS_KEY, [])
+  );
+  const [journeyState, setJourneyState] = useState<SafeJourneyAlertState>(loadInitialJourneyState);
+  const [lastJourneyDispatch, setLastJourneyDispatch] = useState<DispatchResult | null>(null);
+  const overdueFiredRef = useRef<string | null>(null);
 
   // Public directory & announcements
   const [resources, setResources] = useState<VerifiedResource[]>(DEFAULT_VERIFIED_RESOURCES);
@@ -142,7 +248,7 @@ export default function App() {
   const [sessionDrawerOpen, setSessionDrawerOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Persistent Focus Timer State (keeps running even across page switches)
+  // Persistent Focus Timer State
   const [timer, setTimer] = useState<PersistentTimerState>({
     mode: 'pomodoro',
     label: 'Pomodoro 25m',
@@ -152,6 +258,8 @@ export default function App() {
     soundEnabled: true,
   });
 
+  const ext = getExtText(language);
+
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     window.setTimeout(() => setToastMessage(null), 3200);
@@ -159,7 +267,10 @@ export default function App() {
 
   // Sync profile preferredLanguage if available
   useEffect(() => {
-    if (profile?.preferredLanguage && LANGUAGE_OPTIONS.some((o) => o.code === profile.preferredLanguage)) {
+    if (
+      profile?.preferredLanguage &&
+      LANGUAGE_OPTIONS.some((o) => o.code === profile.preferredLanguage)
+    ) {
       setLanguage(profile.preferredLanguage);
     }
   }, [profile?.preferredLanguage]);
@@ -176,7 +287,7 @@ export default function App() {
     }
   };
 
-  // Persist guest arrays cleanly ONLY when not signed into cloud sync
+  // Persist guest arrays locally when not signed into cloud sync
   useEffect(() => {
     if (user && isVerified) return;
     try {
@@ -184,9 +295,101 @@ export default function App() {
       localStorage.setItem(GUEST_GOALS_KEY, JSON.stringify(goals));
       localStorage.setItem(GUEST_SAVED_KEY, JSON.stringify(savedItems));
     } catch {
-      // ignore quota
+      // ignore
     }
   }, [tasks, goals, savedItems, user, isVerified]);
+
+  // Persist Trusted Contacts & Active Journey
+  useEffect(() => {
+    try {
+      localStorage.setItem(TRUSTED_CONTACTS_KEY, JSON.stringify(trustedContacts));
+    } catch {
+      // ignore
+    }
+  }, [trustedContacts]);
+
+  useEffect(() => {
+    try {
+      if (journeyState.active) {
+        localStorage.setItem(ACTIVE_JOURNEY_KEY, JSON.stringify(journeyState));
+      } else {
+        localStorage.removeItem(ACTIVE_JOURNEY_KEY);
+      }
+    } catch {
+      // ignore
+    }
+  }, [journeyState]);
+
+  // Warn browser close/refresh if active safety timer or unsaved draft exists
+  useEffect(() => {
+    const hasDirty = Object.values(dirtyPages).some(Boolean);
+    if (!hasDirty && !journeyState.active) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirtyPages, journeyState.active]);
+
+  // Sync browser Back/Forward hash navigation
+  useEffect(() => {
+    const onHashChange = () => {
+      const next = getInitialHashPage();
+      setActivePage(next);
+      setActiveModuleCategory((prev) => getCategoryForRoute(next, prev));
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  // Safe Journey Lifted Countdown Timer
+  useEffect(() => {
+    if (!journeyState.active || journeyState.status !== 'active') return;
+    const id = window.setInterval(() => {
+      setJourneyState((prev) => {
+        if (!prev.active || prev.status !== 'active') return prev;
+        const left = Math.max(0, Math.floor((prev.deadlineAt - Date.now()) / 1000));
+        if (left <= 0) {
+          return { ...prev, secondsLeft: 0, status: 'overdue' };
+        }
+        return { ...prev, secondsLeft: left };
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [journeyState.active, journeyState.status]);
+
+  // Dispatch Safe Journey Overdue check once when timer expires
+  useEffect(() => {
+    if (
+      journeyState.active &&
+      journeyState.status === 'overdue' &&
+      overdueFiredRef.current !== journeyState.journeyId
+    ) {
+      overdueFiredRef.current = journeyState.journeyId;
+      playSoftTone(784, 0.9);
+      showToast('Safe Journey check-in time expired — open Safe Journey to confirm or share alert.');
+      const chosenContacts = trustedContacts.filter((c) =>
+        journeyState.selectedContactIds.includes(c.id)
+      );
+      void safeFetchJson<DispatchResult>('/api/journey/alert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          journeyId: journeyState.journeyId,
+          origin: journeyState.origin,
+          destination: journeyState.destination,
+          travelMode: journeyState.travelMode,
+          reason: 'overdue',
+          shareConsent: journeyState.shareConsent,
+          coords: journeyState.shareConsent ? journeyState.coords : null,
+          contacts: chosenContacts,
+        }),
+      }).then(({ ok, data }) => {
+        if (ok) setLastJourneyDispatch(data);
+      });
+    }
+  }, [journeyState, trustedContacts, playSoftTone, showToast]);
 
   // Subscribe to public resources & active announcements
   useEffect(() => {
@@ -394,7 +597,7 @@ export default function App() {
       setTimer((prev) => {
         if (!prev.running) return prev;
         if (prev.secondsLeft <= 1) {
-          if (prev.soundEnabled) playCompletionChime();
+          if (prev.soundEnabled && soundEnabled) playSoftTone(528, 0.8);
           void handleLogFocusSession(prev.mode, prev.presetSeconds, prev.label);
           return { ...prev, secondsLeft: 0, running: false };
         }
@@ -402,17 +605,60 @@ export default function App() {
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [timer.running, handleLogFocusSession]);
+  }, [timer.running, soundEnabled, playSoftTone, handleLogFocusSession]);
+
+  const commitNavigate = useCallback(
+    (page: PageId, moduleCategory?: CategoryKey, popFromHistory = false) => {
+      if (page === 'admin-dashboard' && !isAdmin) {
+        showToast('Admin access restricted.');
+        return;
+      }
+      const resolvedCategory = moduleCategory || getCategoryForRoute(page, activeModuleCategory);
+      setActiveModuleCategory(resolvedCategory);
+      setActivePage(page);
+      setNavHistory((prev) => {
+        if (popFromHistory) {
+          return prev.length > 1 ? prev.slice(0, -1) : [page];
+        }
+        if (prev[prev.length - 1] === page) return prev;
+        return [...prev.slice(-14), page];
+      });
+      try {
+        if (window.location.hash !== `#${page}`) {
+          window.location.hash = page;
+        }
+      } catch {
+        // ignore
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [isAdmin, activeModuleCategory, showToast]
+  );
 
   const handleNavigate = (page: PageId, moduleCategory?: CategoryKey) => {
-    if (page === 'admin-dashboard' && !isAdmin) {
-      showToast('Admin access restricted.');
+    if (page === activePage && !moduleCategory) return;
+    if (dirtyPages[activePage] && page !== activePage) {
+      setPendingNavTarget({ page, category: moduleCategory });
       return;
     }
-    if (moduleCategory) setActiveModuleCategory(moduleCategory);
-    setActivePage(page);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    commitNavigate(page, moduleCategory);
   };
+
+  const handleBackNavigation = () => {
+    const prevPage = navHistory.length > 1 ? navHistory[navHistory.length - 2] : 'home';
+    if (dirtyPages[activePage] && prevPage !== activePage) {
+      setPendingNavTarget({ page: prevPage, popFromHistory: true });
+      return;
+    }
+    commitNavigate(prevPage, undefined, true);
+  };
+
+  const markPageDirty = useCallback((page: PageId, dirty: boolean) => {
+    setDirtyPages((prev) => {
+      if (Boolean(prev[page]) === dirty) return prev;
+      return { ...prev, [page]: dirty };
+    });
+  }, []);
 
   const handleSaveItem = async (
     title: string,
@@ -797,26 +1043,149 @@ export default function App() {
     showToast('Temporary local session data cleared.');
   };
 
+  // Safe Journey lifecycle handlers
+  const handleStartSafeJourney = (payload: {
+    origin: string;
+    destination: string;
+    travelMode: SafeJourneyAlertState['travelMode'];
+    expectedMinutes: number;
+    shareConsent: boolean;
+    selectedContactIds: string[];
+    coords: SafeJourneyAlertState['coords'];
+  }) => {
+    const mins = Math.max(5, Math.min(360, payload.expectedMinutes));
+    const totalSecs = mins * 60;
+    setLastJourneyDispatch(null);
+    setJourneyState({
+      active: true,
+      journeyId: `sj-${Date.now()}`,
+      origin: payload.origin,
+      destination: payload.destination,
+      travelMode: payload.travelMode,
+      expectedMinutes: mins,
+      startedAt: new Date().toISOString(),
+      deadlineAt: Date.now() + totalSecs * 1000,
+      secondsLeft: totalSecs,
+      status: 'active',
+      shareConsent: payload.shareConsent,
+      selectedContactIds: payload.selectedContactIds,
+      coords: payload.coords,
+    });
+    showToast(`Safe Journey timer started for ${mins} minutes.`);
+  };
+
+  const handleReachedSafely = () => {
+    playSoftTone(528, 0.6);
+    setJourneyState(DEFAULT_JOURNEY_STATE);
+    setLastJourneyDispatch(null);
+    showToast('Glad you reached safely! Safety timer stopped.');
+  };
+
+  const handleCancelSafeJourney = () => {
+    setJourneyState(DEFAULT_JOURNEY_STATE);
+    setLastJourneyDispatch(null);
+    showToast('Safe Journey timer cancelled.');
+  };
+
+  const handleTriggerSos = () => {
+    playSoftTone(880, 0.9);
+    setJourneyState((prev) => ({
+      ...prev,
+      active: true,
+      status: 'sos',
+    }));
+  };
+
+  const getCurrentPageLabel = (): string => {
+    const unified = UNIFIED_NAV_ITEMS.find((u) => u.id === activePage);
+    if (unified) return ext.unifiedNav[unified.navKey];
+    switch (activePage) {
+      case 'interactive-planner':
+        return ext.unifiedNav.openPlanner;
+      case 'student-hub':
+        return ext.unifiedNav.studentHub;
+      case 'modules-and-student-hub':
+        return 'Support Modules';
+      case 'verified-resources':
+        return ext.unifiedNav.verifiedDirectory;
+      case 'saved-items':
+        return ext.unifiedNav.savedVault;
+      case 'demo-scenarios':
+        return ext.unifiedNav.demoExperience;
+      case 'admin-and-trust':
+        return ext.unifiedNav.trustManifesto;
+      case 'admin-dashboard':
+        return ext.unifiedNav.adminConsole;
+      default:
+        return ext.unifiedNav.home;
+    }
+  };
+
+  const isModularCategoryRoute =
+    activePage === 'modules-and-student-hub' ||
+    activePage === 'academic-assistance' ||
+    activePage === 'career-guidance' ||
+    activePage === 'womens-safety' ||
+    activePage === 'mood-wellbeing';
+
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
       <Header
         activePage={activePage}
-        onNavigate={handleNavigate}
+        onNavigate={(p) => handleNavigate(p)}
         language={language}
         onLanguageChange={handleLanguageChange}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenAuth={() => setAuthOpen(true)}
         onOpenSessionDrawer={() => setSessionDrawerOpen(true)}
         savedCount={savedItems.length}
+        activeJourneyCountdown={
+          journeyState.active ? formatCountdownMmSs(journeyState.secondsLeft) : null
+        }
+        activeJourneyOverdue={
+          journeyState.active &&
+          (journeyState.status === 'overdue' || journeyState.status === 'sos')
+        }
       />
 
       <main className="w-full pt-20 bg-surface flex-1">
-        {/* Email Verification Notice (for Email/Password registered users before verifying inbox) */}
+        {/* Global Overdue / SOS Journey Alert Banner across all routes */}
+        {journeyState.active &&
+          (journeyState.status === 'overdue' || journeyState.status === 'sos') && (
+            <div className="bg-error text-on-error px-gutter py-2.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 font-label-md text-label-md font-bold">
+                <span className="material-symbols-outlined text-[20px]">notification_important</span>
+                <span>
+                  {journeyState.status === 'sos'
+                    ? ext.safeJourney.sosBanner
+                    : ext.safeJourney.overdueBanner}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('safe-journey')}
+                  className="px-3 py-1 rounded-lg bg-white text-error font-label-sm text-label-sm font-bold"
+                >
+                  Open Safe Journey
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReachedSafely}
+                  className="px-3 py-1 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm font-bold"
+                >
+                  {ext.safeJourney.reachedSafely}
+                </button>
+              </div>
+            </div>
+          )}
+
+        {/* Email Verification Notice */}
         {user && !isVerified && (
           <div className="bg-secondary-fixed text-on-secondary-fixed px-gutter py-2.5 flex flex-wrap items-center justify-center gap-3 font-body-sm text-body-sm">
             <span>
-              Please verify your email address (<strong>{user.email}</strong>) to activate
-              cloud sync and report submission.
+              Please verify your email address (<strong>{user.email}</strong>) to activate cloud
+              sync and report submission.
             </span>
             <button
               type="button"
@@ -840,6 +1209,48 @@ export default function App() {
             >
               I Verified — Refresh
             </button>
+          </div>
+        )}
+
+        {/* Sticky Breadcrumbs, Back to Previous Page & Home Bar */}
+        {activePage !== 'home' && (
+          <div className="bg-surface-container-low/90 border-b border-outline-variant/25 px-gutter py-2 flex flex-wrap items-center justify-between gap-2 no-print">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleBackNavigation}
+                className="px-3 py-1 rounded-lg bg-surface-container-lowest text-primary hover:bg-primary hover:text-on-primary font-label-sm text-label-sm font-semibold flex items-center gap-1 border border-outline-variant/30 transition-colors"
+              >
+                <span className="material-symbols-outlined text-[15px]">arrow_back</span>
+                <span>{ext.breadcrumbs.back}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate('home')}
+                className="px-3 py-1 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-primary font-label-sm text-label-sm font-semibold flex items-center gap-1 border border-outline-variant/30"
+              >
+                <span className="material-symbols-outlined text-[15px]">home</span>
+                <span>{ext.breadcrumbs.home}</span>
+              </button>
+              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 font-label-sm text-label-sm text-on-surface-variant">
+                <span>/</span>
+                <span className="font-bold text-primary">{getCurrentPageLabel()}</span>
+              </nav>
+            </div>
+
+            {journeyState.active && (
+              <button
+                type="button"
+                onClick={() => handleNavigate('safe-journey')}
+                className="px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-bold flex items-center gap-1.5"
+              >
+                <span className="material-symbols-outlined text-[15px]">navigation</span>
+                <span>
+                  {ext.breadcrumbs.activeJourneyBadge}:{' '}
+                  {formatCountdownMmSs(journeyState.secondsLeft)}
+                </span>
+              </button>
+            )}
           </div>
         )}
 
@@ -870,6 +1281,147 @@ export default function App() {
             }
             onSubmitReport={handleSubmitReport}
             onNavigate={handleNavigate}
+          />
+        )}
+
+        {activePage === 'safe-journey' && (
+          <SafeJourneyView
+            language={language}
+            journeyState={journeyState}
+            contacts={trustedContacts}
+            onSaveContacts={setTrustedContacts}
+            onStartJourney={handleStartSafeJourney}
+            onUpdateCoords={(coords) =>
+              setJourneyState((prev) => ({ ...prev, coords }))
+            }
+            onReachedSafely={handleReachedSafely}
+            onCancelJourney={handleCancelSafeJourney}
+            onTriggerSos={handleTriggerSos}
+            onDirtyChange={(dirty) => markPageDirty('safe-journey', dirty)}
+            onNavigate={handleNavigate}
+            lastDispatch={lastJourneyDispatch}
+            onDispatchRecorded={setLastJourneyDispatch}
+          />
+        )}
+
+        {activePage === 'womens-health' && (
+          <WomensHealthView
+            language={language}
+            moodEntries={moodEntries}
+            onAddMoodEntry={(mood, note) => void handleAddMoodEntry(mood, note)}
+            onSaveItem={(title, cat, desc, itemType) =>
+              void handleSaveItem(title, cat, desc, itemType)
+            }
+            onSendStepsToPlanner={handleSendStepsToPlanner}
+            onNavigate={handleNavigate}
+          />
+        )}
+
+        {activePage === 'akka-didi' && (
+          <AskAkkaDidiView
+            language={language}
+            onSaveResponse={(title, cat, desc) =>
+              void handleSaveItem(title, cat, desc, 'ai_response')
+            }
+            onSendStepsToPlanner={handleSendStepsToPlanner}
+            onNavigate={handleNavigate}
+          />
+        )}
+
+        {activePage === 'beauty-studio' && (
+          <BeautyStudioView
+            language={language}
+            onSaveResponse={(title, cat, desc) =>
+              void handleSaveItem(title, cat, desc, 'ai_response')
+            }
+            onSendStepsToPlanner={handleSendStepsToPlanner}
+            onNavigate={handleNavigate}
+          />
+        )}
+
+        {activePage === 'independence-journey' && (
+          <IndependenceJourneyView
+            language={language}
+            onSaveResponse={(title, cat, desc) =>
+              void handleSaveItem(title, cat, desc, 'ai_response')
+            }
+            onSendStepsToPlanner={handleSendStepsToPlanner}
+            onDirtyChange={(dirty) => markPageDirty('independence-journey', dirty)}
+            onNavigate={handleNavigate}
+          />
+        )}
+
+        {activePage === 'money-survival' && (
+          <MoneySurvivalView
+            language={language}
+            onSaveResponse={(title, cat, desc) =>
+              void handleSaveItem(title, cat, desc, 'ai_response')
+            }
+            onSendStepsToPlanner={handleSendStepsToPlanner}
+            onDirtyChange={(dirty) => markPageDirty('money-survival', dirty)}
+            onNavigate={handleNavigate}
+          />
+        )}
+
+        {activePage === 'role-model-matcher' && (
+          <RoleModelMatcherView
+            language={language}
+            onSaveResponse={(title, cat, desc) =>
+              void handleSaveItem(title, cat, desc, 'ai_response')
+            }
+            onSendStepsToPlanner={handleSendStepsToPlanner}
+            onNavigate={handleNavigate}
+          />
+        )}
+
+        {activePage === 'herreport-ai' && (
+          <HerReportView
+            language={language}
+            onSaveResponse={(title, cat, desc) =>
+              void handleSaveItem(title, cat, desc, 'note')
+            }
+            onSendStepsToPlanner={handleSendStepsToPlanner}
+            onDirtyChange={(dirty) => markPageDirty('herreport-ai', dirty)}
+            onNavigate={handleNavigate}
+            onQuickExit={() => {
+              setDirtyPages((prev) => ({ ...prev, 'herreport-ai': false }));
+              setChatMessages([]);
+              commitNavigate('home');
+              showToast('Exited HERReport safely.');
+            }}
+          />
+        )}
+
+        {activePage === 'voice-assistant' && (
+          <VoiceAssistantView
+            language={language}
+            onLanguageChange={handleLanguageChange}
+            onSaveResponse={(title, cat, desc) =>
+              void handleSaveItem(title, cat, desc, 'ai_response')
+            }
+            onSendStepsToPlanner={handleSendStepsToPlanner}
+            onNavigate={handleNavigate}
+          />
+        )}
+
+        {activePage === 'settings-language' && (
+          <SettingsLanguageView
+            language={language}
+            onLanguageChange={handleLanguageChange}
+            onClearLocalData={handleClearLocalData}
+            onClearSafeJourneyLocal={() => {
+              setTrustedContacts([]);
+              setJourneyState(DEFAULT_JOURNEY_STATE);
+              setLastJourneyDispatch(null);
+              try {
+                localStorage.removeItem(TRUSTED_CONTACTS_KEY);
+                localStorage.removeItem(ACTIVE_JOURNEY_KEY);
+              } catch {
+                // ignore
+              }
+            }}
+            onNavigate={handleNavigate}
+            onShowToast={showToast}
           />
         )}
 
@@ -929,7 +1481,7 @@ export default function App() {
           />
         )}
 
-        {activePage === 'modules-and-student-hub' && (
+        {isModularCategoryRoute && (
           <ModulesHubView
             language={language}
             initialCategory={activeModuleCategory}
@@ -1002,14 +1554,14 @@ export default function App() {
         {activePage === 'admin-dashboard' && <AdminDashboardView onShowToast={showToast} />}
       </main>
 
-      <Footer language={language} onNavigate={handleNavigate} />
+      <Footer language={language} onNavigate={(p) => handleNavigate(p)} />
 
       <GlobalSearchModal
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
         language={language}
         resources={resources}
-        onNavigate={handleNavigate}
+        onNavigate={(p, cat) => handleNavigate(p, cat)}
         onLoadScenarioInAssistant={handleOpenInAssistant}
       />
 
@@ -1028,9 +1580,57 @@ export default function App() {
         tasks={tasks}
         savedCount={savedItems.length}
         onClearLocalData={handleClearLocalData}
-        onNavigate={handleNavigate}
+        onNavigate={(p) => handleNavigate(p)}
         onOpenAuth={() => setAuthOpen(true)}
       />
+
+      {/* Custom In-App Unsaved Changes Confirmation Modal */}
+      {pendingNavTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-on-surface/50 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setPendingNavTarget(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-surface-container-lowest p-6 shadow-2xl border border-outline-variant/40 space-y-4"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-xl bg-error-container text-on-error-container flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined">warning</span>
+              </div>
+              <h3 className="font-headline-sm text-title-md font-bold text-primary">
+                {ext.breadcrumbs.unsavedTitle}
+              </h3>
+            </div>
+            <p className="font-body-sm text-body-sm text-on-surface-variant">
+              {ext.breadcrumbs.unsavedBody}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setPendingNavTarget(null)}
+                className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md font-semibold"
+              >
+                {ext.breadcrumbs.stayAndSave}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = pendingNavTarget;
+                  setDirtyPages((prev) => ({ ...prev, [activePage]: false }));
+                  setPendingNavTarget(null);
+                  commitNavigate(target.page, target.category, target.popFromHistory);
+                }}
+                className="px-4 py-2 rounded-xl bg-surface-container text-error font-label-md text-label-md font-semibold"
+              >
+                {ext.breadcrumbs.leaveAnyway}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toastMessage && (
         <div

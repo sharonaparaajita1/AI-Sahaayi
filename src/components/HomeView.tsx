@@ -2,10 +2,11 @@ import React, { useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import {
   CategoryKey,
-  FAQ_ITEMS,
   PageId,
   SUPPORT_MODULES,
+  UNIFIED_NAV_ITEMS,
 } from '../data/sahaayiData';
+import { getExtText } from '../i18n/moduleTranslations';
 import { Language, TRANSLATIONS } from '../i18n/translations';
 import { safeFetchJson } from '../utils/safeJson';
 
@@ -55,103 +56,6 @@ const DEFAULT_TRIAGE: TriageResult = {
   },
 };
 
-const CHALLENGES = [
-  {
-    icon: 'visibility_off',
-    title: 'Lack of Accessible Personal Guidance',
-    desc: 'Counselling queues and limited faculty office hours create friction when students need stigma-free guidance immediately.',
-    impact: 'Resolved with 24×7 empathetic AI triage & verified referrals',
-  },
-  {
-    icon: 'question_exchange',
-    title: 'Unvetted & Fragmented Resources',
-    desc: 'Generic web searches often surface expired links, unverified numbers, or commercial ads instead of trusted helplines.',
-    impact: 'Resolved with human-verified directory & Call Now links',
-  },
-  {
-    icon: 'translate',
-    title: 'Regional Language & Mixed-Script Barriers',
-    desc: 'Most support tools are English-only, creating hesitation for Tamil, Hindi, Telugu, Malayalam, and Kannada speakers.',
-    impact: 'Resolved with 6-language UI + auto-detecting multilingual AI',
-  },
-  {
-    icon: 'hourglass_empty',
-    title: 'Academic Overload & Career Confusion',
-    desc: 'Balancing exams, skill gaps, resumes, and placements without a clear roadmap leads to paralysis and burnout.',
-    impact: 'Resolved with 10-part Career Blueprint & OpenPlanner AI',
-  },
-  {
-    icon: 'security',
-    title: 'Online Harassment & Cyber Risks',
-    desc: 'Impersonation, scams, and threatening messages require calm evidence preservation and immediate official reporting channels.',
-    impact: 'Resolved with Digital Defense Audits & 1930 / 181 escalation',
-  },
-  {
-    icon: 'lock',
-    title: 'Privacy Anxiety Around Sensitive Chats',
-    desc: 'Users hesitate to seek help when chatbots silently store personal disclosures without clear user control.',
-    impact: 'Resolved with temporary-by-default chats & explicit Save controls',
-  },
-];
-
-const SOLUTIONS = [
-  {
-    icon: 'psychology_alt',
-    iconBg: 'bg-primary-fixed text-on-primary-fixed',
-    title: '1. Context-Aware AI & Intent Engine',
-    desc: 'Detects intent, urgency, and emotional tone, asks smart follow-up questions, and generates structured step-by-step plans.',
-    stat: 'Multi-Turn Memory',
-    cta: 'Launch Assistant',
-    target: 'ai-assistant' as PageId,
-  },
-  {
-    icon: 'translate',
-    iconBg: 'bg-secondary-fixed text-on-secondary-fixed',
-    title: '2. 6-Language Platform & AI Fluency',
-    desc: 'Full translation system across English, Tamil, Hindi, Telugu, Malayalam, and Kannada with automatic language detection.',
-    stat: '6 Languages + Auto',
-    cta: 'Try Demo Experience',
-    target: 'demo-scenarios' as PageId,
-  },
-  {
-    icon: 'checklist',
-    iconBg: 'bg-tertiary-fixed text-on-tertiary-fixed',
-    title: '3. OpenPlanner + Working Timers',
-    desc: 'Split-panel AI planner that schedules tasks, tracks goals and deadlines, and runs persistent Pomodoro & study countdown timers.',
-    stat: 'AI-Scheduled Plans',
-    cta: 'OpenPlanner',
-    target: 'interactive-planner' as PageId,
-  },
-  {
-    icon: 'work',
-    iconBg: 'bg-primary-fixed text-on-primary-fixed',
-    title: '4. Student Hub & Career Blueprint',
-    desc: 'Generate a personalized 10-part Career & Placement Roadmap, practice mock interviews, and explore verified scholarships.',
-    stat: 'Placement Ready',
-    cta: 'Open Student Hub',
-    target: 'student-hub' as PageId,
-  },
-  {
-    icon: 'self_improvement',
-    iconBg: 'bg-secondary-fixed text-on-secondary-fixed',
-    title: '5. Breathing Studio & Wellbeing Tools',
-    desc: 'Visual animated breathing circle (Box, 4-7-8, Relaxation, Custom), mood check-ins, journaling, and Tele-MANAS (14416) access.',
-    stat: 'Guided Grounding',
-    cta: 'Wellbeing Studio',
-    target: 'modules-and-student-hub' as PageId,
-    moduleCategory: 'wellbeing' as CategoryKey,
-  },
-  {
-    icon: 'verified_user',
-    iconBg: 'bg-tertiary-fixed text-on-tertiary-fixed',
-    title: '6. User-Controlled Vault & Trust',
-    desc: 'Temporary chats by default, explicit Save to Vault, Google & Email accounts, and transparent Trust Manifesto with issue reporting.',
-    stat: 'Privacy Controlled',
-    cta: 'Trust Manifesto',
-    target: 'admin-and-trust' as PageId,
-  },
-];
-
 export const HomeView: React.FC<HomeViewProps> = ({
   language,
   announcements,
@@ -163,6 +67,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
 }) => {
   const { user } = useAuth();
   const t = TRANSLATIONS[language];
+  const ext = getExtText(language);
+
   const [promptInput, setPromptInput] = useState(
     'Help me organise my semester study schedule and manage project deadlines'
   );
@@ -177,7 +83,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const runTriage = async (overrideText?: string) => {
     const query = (overrideText ?? promptInput).trim();
     if (!query) {
-      setErrorMsg('Please enter a concern or select one of the quick prompt chips.');
+      setErrorMsg(t.home.sandboxDesc);
       return;
     }
 
@@ -189,7 +95,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
       const { ok, data } = await safeFetchJson<TriageResult & { error?: string }>('/api/triage', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: query, language: 'auto' }),
+        body: JSON.stringify({
+          prompt: query,
+          language: language === 'en' ? 'auto' : language,
+        }),
       });
       if (!ok) {
         throw new Error(data.error || 'Unable to analyze intent right now.');
@@ -209,9 +118,93 @@ export const HomeView: React.FC<HomeViewProps> = ({
     void runTriage(text);
   };
 
+  const challengeIcons = [
+    'visibility_off',
+    'question_exchange',
+    'translate',
+    'hourglass_empty',
+    'security',
+    'lock',
+  ];
+
+  const solutions = [
+    {
+      icon: 'navigation',
+      iconBg: 'bg-primary-fixed text-on-primary-fixed',
+      title: ext.unifiedNav.safeJourney,
+      desc: ext.safeJourney.subtitle,
+      stat: ext.unifiedNav.groups.safety_health,
+      cta: ext.unifiedNav.safeJourney,
+      target: 'safe-journey' as PageId,
+    },
+    {
+      icon: 'favorite',
+      iconBg: 'bg-secondary-fixed text-on-secondary-fixed',
+      title: ext.unifiedNav.womensHealth,
+      desc: ext.womensHealth.subtitle,
+      stat: ext.womensHealth.badge,
+      cta: ext.unifiedNav.womensHealth,
+      target: 'womens-health' as PageId,
+    },
+    {
+      icon: 'diversity_1',
+      iconBg: 'bg-tertiary-fixed text-on-tertiary-fixed',
+      title: ext.unifiedNav.akkaDidi,
+      desc: ext.akkaDidi.subtitle,
+      stat: 'Tamil • Hindi • English',
+      cta: ext.unifiedNav.akkaDidi,
+      target: 'akka-didi' as PageId,
+    },
+    {
+      icon: 'face_retouching_natural',
+      iconBg: 'bg-primary-fixed text-on-primary-fixed',
+      title: ext.unifiedNav.beautyStudio,
+      desc: ext.beautyStudio.subtitle,
+      stat: 'Sections A–H',
+      cta: ext.unifiedNav.beautyStudio,
+      target: 'beauty-studio' as PageId,
+    },
+    {
+      icon: 'home_work',
+      iconBg: 'bg-secondary-fixed text-on-secondary-fixed',
+      title: ext.unifiedNav.independenceJourney,
+      desc: ext.independence.subtitle,
+      stat: '0/8 Checklist + 5 AI Tools',
+      cta: ext.unifiedNav.independenceJourney,
+      target: 'independence-journey' as PageId,
+    },
+    {
+      icon: 'gavel',
+      iconBg: 'bg-tertiary-fixed text-on-tertiary-fixed',
+      title: ext.unifiedNav.herreportAi,
+      desc: ext.herReport.subtitle,
+      stat: 'cybercrime.gov.in Guide',
+      cta: ext.unifiedNav.herreportAi,
+      target: 'herreport-ai' as PageId,
+    },
+    {
+      icon: 'savings',
+      iconBg: 'bg-primary-fixed text-on-primary-fixed',
+      title: ext.unifiedNav.moneySurvival,
+      desc: ext.moneySurvival.subtitle,
+      stat: 'Runway + What-If + AI Plan',
+      cta: ext.unifiedNav.moneySurvival,
+      target: 'money-survival' as PageId,
+    },
+    {
+      icon: 'stars',
+      iconBg: 'bg-secondary-fixed text-on-secondary-fixed',
+      title: ext.unifiedNav.roleModelMatcher,
+      desc: ext.roleModelMatcher.subtitle,
+      stat: 'Real Journeys + 30-Day Plan',
+      cta: ext.unifiedNav.roleModelMatcher,
+      target: 'role-model-matcher' as PageId,
+    },
+  ];
+
   return (
     <div className="flex flex-col w-full">
-      {/* Live Admin Announcements Bar (only if active announcements exist) */}
+      {/* Live Admin Announcements Bar */}
       {announcements.length > 0 && (
         <div className="w-full bg-secondary-fixed text-on-secondary-fixed px-gutter py-2.5 text-center font-body-sm text-body-sm">
           <span className="font-bold">{announcements[0].title}:</span> {announcements[0].message}
@@ -244,19 +237,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <span className="material-symbols-outlined text-[16px] text-secondary-container">
                 translate
               </span>
-              6 Languages + Mixed-Script AI
+              {ext.homeExtra.highlights[0]}
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-lowest/15 backdrop-blur-sm text-surface font-label-md text-label-md">
               <span className="material-symbols-outlined text-[16px] text-secondary-container">
                 lock
               </span>
-              Temporary Chats • User-Controlled Saving
+              {ext.homeExtra.highlights[1]}
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-lowest/15 backdrop-blur-sm text-surface font-label-md text-label-md">
               <span className="material-symbols-outlined text-[16px] text-secondary-container">
                 verified_user
               </span>
-              Verified Helplines &amp; Call Now
+              {ext.homeExtra.highlights[2]}
             </span>
           </div>
 
@@ -294,11 +287,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <button
               type="button"
               onClick={() => {
-                document.getElementById('categories-section')?.scrollIntoView({ behavior: 'smooth' });
+                document.getElementById('all-14-suite')?.scrollIntoView({ behavior: 'smooth' });
               }}
               className="px-space-lg py-3 rounded-lg bg-surface-container-lowest/10 hover:bg-surface-container-lowest/20 backdrop-blur-sm text-surface font-headline-sm text-headline-sm font-semibold transition-all"
             >
-              {t.home.exploreModulesBtn}
+              {ext.unifiedNav.allModulesBtn}
             </button>
           </div>
 
@@ -313,12 +306,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <span className="font-title-md text-title-md text-primary font-bold">
                   {t.home.sandboxTitle}
                 </span>
-                <span className="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-medium">
-                  Real-Time Gemini Intent Match
-                </span>
               </div>
               <span className="font-label-sm text-label-sm text-on-surface-variant">
-                Temporary preview • Not stored
+                {ext.authExtra.chatsTemporaryHint}
               </span>
             </div>
 
@@ -326,32 +316,32 @@ export const HomeView: React.FC<HomeViewProps> = ({
               {t.home.sandboxDesc}
             </p>
 
-            {/* Multilingual Quick Prompt Chips */}
+            {/* Quick Prompt Chips */}
             <div className="flex flex-wrap gap-2 mb-space-md">
               {[
                 {
                   icon: 'school',
-                  label: 'Semester Study Plan',
+                  label: ext.unifiedNav.academicAssistance,
                   text: 'Help me organise my semester study schedule and manage project deadlines',
                 },
                 {
                   icon: 'trending_up',
-                  label: 'IT Career Guidance',
+                  label: ext.unifiedNav.careerGuidance,
                   text: 'I am a 2nd-year student wanting to enter IT. How do I pick a path and build skills?',
                 },
                 {
                   icon: 'lock',
-                  label: 'Cyber Harassment Help',
+                  label: ext.unifiedNav.herreportAi,
                   text: 'Someone is threatening me with fake photos online. What immediate steps should I take?',
                 },
                 {
                   icon: 'favorite',
-                  label: 'தேர்வு மன அழுத்தம் (Tamil)',
+                  label: 'தேர்வு மன அழுத்தம் (தமிழ்)',
                   text: 'தேர்வு பயம் மற்றும் அதிக மன அழுத்தம் - எப்படி அமைதியாக கையாள்வது?',
                 },
                 {
                   icon: 'translate',
-                  label: 'करियर मार्गदर्शन (Hindi)',
+                  label: 'करियर मार्गदर्शन (हिन्दी)',
                   text: 'मुझे कैंपस प्लेसमेंट और रिज्यूमे की तैयारी कैसे शुरू करनी चाहिए?',
                 },
               ].map((chip) => (
@@ -417,14 +407,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="px-2.5 py-1 rounded font-label-sm text-label-sm font-semibold bg-primary-fixed text-on-primary-fixed">
-                    Category: {triage.category}
+                    {triage.category}
                   </span>
                   <span className="px-2.5 py-1 rounded font-label-sm text-label-sm font-medium bg-surface-container-highest text-on-surface-variant">
-                    Urgency: {triage.urgency}
+                    {triage.urgency}
                   </span>
                   {triage.emotionalTone && (
                     <span className="font-label-sm text-label-sm text-secondary font-medium">
-                      Tone: {triage.emotionalTone}
+                      {triage.emotionalTone}
                     </span>
                   )}
                 </div>
@@ -452,13 +442,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
                 {triage.clarifyingQuestion && (
                   <div className="p-2.5 rounded-lg bg-primary-fixed/30 font-body-sm text-body-sm text-on-primary-fixed">
-                    <strong>Follow-up to personalize:</strong> {triage.clarifyingQuestion}{' '}
+                    {triage.clarifyingQuestion}{' '}
                     <button
                       type="button"
                       onClick={() => onOpenInAssistant(promptInput)}
                       className="underline font-bold ml-1"
                     >
-                      Answer in AI Assistant →
+                      {t.header.launchAi} →
                     </button>
                   </div>
                 )}
@@ -466,7 +456,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 {triage.recommendedContact && (
                   <div className="pt-2 border-t border-outline-variant/30 flex flex-wrap items-center justify-between gap-2 font-label-sm text-label-sm">
                     <span className="text-on-surface-variant">
-                      Recommended:{' '}
                       <strong className="text-primary">{triage.recommendedContact.name}</strong> (
                       {triage.recommendedContact.contact})
                     </span>
@@ -483,7 +472,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         }}
                         className="text-secondary font-bold hover:underline"
                       >
-                        {savedBlueprint ? 'Saved to Vault ✓' : 'Save Blueprint'}
+                        {savedBlueprint ? t.ai.saved : t.ai.saveResponse}
                       </button>
                       <button
                         type="button"
@@ -496,7 +485,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         }
                         className="text-primary font-bold hover:underline"
                       >
-                        Send to OpenPlanner →
+                        {t.ai.saveToPlanner} →
                       </button>
                     </div>
                   </div>
@@ -507,96 +496,142 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </section>
 
-      {/* Challenges Section */}
+      {/* Complete 14-Section AI Sahaayi Suite Hub */}
+      <section id="all-14-suite" className="w-full py-space-xl px-gutter bg-surface-container-low">
+        <div className="max-w-7xl mx-auto space-y-space-md">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+            <div>
+              <span className="font-label-lg text-label-lg font-bold text-secondary uppercase tracking-wider">
+                {ext.homeExtra.solutionsLabel}
+              </span>
+              <h2 className="font-headline-lg text-headline-lg font-bold text-on-surface mt-1">
+                {ext.homeExtra.exploreAll14}
+              </h2>
+              <p className="font-body-sm text-body-sm text-on-surface-variant mt-1 max-w-3xl">
+                {ext.homeExtra.exploreAll14Desc}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('interactive-planner')}
+              className="px-4 py-2.5 rounded-xl bg-primary text-on-primary font-label-md text-label-md font-semibold shrink-0"
+            >
+              {ext.unifiedNav.openPlanner} →
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+            {UNIFIED_NAV_ITEMS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onNavigate(item.id)}
+                className="p-3.5 rounded-2xl bg-surface-container-lowest hover:bg-primary hover:text-on-primary text-left shadow-sm border border-outline-variant/25 transition-all group flex flex-col justify-between gap-3"
+              >
+                <div className="w-10 h-10 rounded-xl bg-primary-fixed text-on-primary-fixed group-hover:bg-surface-lowest/20 group-hover:text-on-primary flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[22px]">{item.icon}</span>
+                </div>
+                <span className="font-label-md text-label-md font-bold leading-snug">
+                  {ext.unifiedNav[item.navKey]}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Women Empowerment & Specialized Platform Pillars */}
       <section className="w-full py-space-xl px-gutter max-w-7xl mx-auto">
-        <div className="text-center max-w-3xl mx-auto mb-space-lg">
-          <span className="font-label-lg text-label-lg font-bold text-secondary uppercase tracking-wider">
-            The Real-World Context
-          </span>
-          <h2 className="font-headline-lg text-headline-lg font-bold text-on-surface mt-1">
-            {t.home.challengesHeading}
-          </h2>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-space-lg">
+          <div>
+            <span className="font-label-lg text-label-lg font-bold text-primary uppercase tracking-wider">
+              {ext.homeExtra.solutionsLabel}
+            </span>
+            <h2 className="font-headline-lg text-headline-lg font-bold text-on-surface mt-1">
+              {t.home.solutionsHeading}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('student-hub')}
+            className="inline-flex items-center gap-2 px-space-md py-2.5 rounded-lg bg-primary text-on-primary font-label-lg text-label-lg font-semibold hover:bg-primary-container transition-colors shrink-0"
+          >
+            <span>{ext.unifiedNav.studentHub}</span>
+            <span className="material-symbols-outlined text-[18px]">launch</span>
+          </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-md">
-          {CHALLENGES.map((item) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-space-md">
+          {solutions.map((sol) => (
             <div
-              key={item.title}
-              className="p-space-lg rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between"
+              key={sol.title}
+              className="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between border border-outline-variant/25"
             >
               <div>
-                <div className="w-10 h-10 rounded-lg bg-surface-container-highest text-primary flex items-center justify-center mb-space-sm">
-                  <span className="material-symbols-outlined text-[24px]">{item.icon}</span>
+                <div
+                  className={`w-12 h-12 rounded-xl ${sol.iconBg} flex items-center justify-center mb-space-sm`}
+                >
+                  <span className="material-symbols-outlined text-[28px]">{sol.icon}</span>
                 </div>
-                <h3 className="font-headline-sm text-headline-sm font-semibold text-primary">
-                  {item.title}
+                <h3 className="font-title-md text-title-md font-bold text-on-surface">
+                  {sol.title}
                 </h3>
-                <p className="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
-                  {item.desc}
+                <p className="font-body-sm text-body-sm text-on-surface-variant mt-2 line-clamp-3">
+                  {sol.desc}
                 </p>
               </div>
-              <div className="mt-space-md pt-space-xs text-on-tertiary-fixed-variant font-label-sm text-label-sm flex items-center gap-1">
-                <span className="material-symbols-outlined text-[16px]">verified</span>
-                <span>{item.impact}</span>
+              <div className="pt-space-md mt-space-md flex items-center justify-between gap-2">
+                <span className="font-label-sm text-label-sm text-secondary font-medium truncate">
+                  {sol.stat}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(sol.target)}
+                  className="font-label-sm text-label-sm text-primary font-semibold hover:underline flex items-center gap-1 shrink-0"
+                >
+                  <span>{sol.cta}</span>
+                  <span className="material-symbols-outlined text-[16px]">chevron_right</span>
+                </button>
               </div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Solutions & Ecosystem */}
-      <section id="features-section" className="w-full py-space-xl px-gutter bg-surface-container-low">
+      {/* Challenges Section */}
+      <section className="w-full py-space-xl px-gutter bg-surface-container-low">
         <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-space-lg">
-            <div>
-              <span className="font-label-lg text-label-lg font-bold text-primary uppercase tracking-wider">
-                Platform Architecture
-              </span>
-              <h2 className="font-headline-lg text-headline-lg font-bold text-on-surface mt-1">
-                {t.home.solutionsHeading}
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('student-hub')}
-              className="inline-flex items-center gap-2 px-space-md py-2.5 rounded-lg bg-primary text-on-primary font-label-lg text-label-lg font-semibold hover:bg-primary-container transition-colors shrink-0"
-            >
-              <span>Open Student Hub</span>
-              <span className="material-symbols-outlined text-[18px]">launch</span>
-            </button>
+          <div className="text-center max-w-3xl mx-auto mb-space-lg">
+            <span className="font-label-lg text-label-lg font-bold text-secondary uppercase tracking-wider">
+              {ext.homeExtra.challengesLabel}
+            </span>
+            <h2 className="font-headline-lg text-headline-lg font-bold text-on-surface mt-1">
+              {t.home.challengesHeading}
+            </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-md">
-            {SOLUTIONS.map((sol) => (
+            {ext.homeExtra.challenges.map((item, idx) => (
               <div
-                key={sol.title}
-                className="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
+                key={item.title}
+                className="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between"
               >
                 <div>
-                  <div
-                    className={`w-12 h-12 rounded-xl ${sol.iconBg} flex items-center justify-center mb-space-sm`}
-                  >
-                    <span className="material-symbols-outlined text-[28px]">{sol.icon}</span>
+                  <div className="w-10 h-10 rounded-lg bg-surface-container-highest text-primary flex items-center justify-center mb-space-sm">
+                    <span className="material-symbols-outlined text-[24px]">
+                      {challengeIcons[idx] || 'verified'}
+                    </span>
                   </div>
-                  <h3 className="font-title-md text-title-md font-bold text-on-surface">
-                    {sol.title}
+                  <h3 className="font-headline-sm text-headline-sm font-semibold text-primary">
+                    {item.title}
                   </h3>
-                  <p className="font-body-sm text-body-sm text-on-surface-variant mt-2">
-                    {sol.desc}
+                  <p className="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
+                    {item.desc}
                   </p>
                 </div>
-                <div className="pt-space-md mt-space-md flex items-center justify-between">
-                  <span className="font-label-sm text-label-sm text-secondary font-medium">
-                    {sol.stat}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(sol.target, sol.moduleCategory)}
-                    className="font-label-sm text-label-sm text-primary font-semibold hover:underline flex items-center gap-1"
-                  >
-                    <span>{sol.cta}</span>
-                    <span className="material-symbols-outlined text-[16px]">chevron_right</span>
-                  </button>
+                <div className="mt-space-md pt-space-xs text-on-tertiary-fixed-variant font-label-sm text-label-sm flex items-center gap-1">
+                  <span className="material-symbols-outlined text-[16px]">verified</span>
+                  <span>{item.impact}</span>
                 </div>
               </div>
             ))}
@@ -608,15 +643,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
       <section id="categories-section" className="w-full py-space-xl px-gutter max-w-7xl mx-auto">
         <div className="text-center max-w-2xl mx-auto mb-space-lg">
           <span className="font-label-lg text-label-lg font-bold text-primary uppercase tracking-wider">
-            Specialized Domain Modules
+            {ext.homeExtra.categoriesLabel}
           </span>
           <h2 className="font-headline-lg text-headline-lg font-bold text-on-surface mt-1">
             {t.home.categoriesHeading}
           </h2>
-          <p className="font-body-md text-body-md text-on-surface-variant mt-2">
-            Every category features dedicated interactive tools, custom domain AI chat, verified
-            resources, and OpenPlanner integration.
-          </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-md">
@@ -627,7 +658,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
             >
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <div className={`w-11 h-11 rounded-xl ${mod.accentBg} flex items-center justify-center`}>
+                  <div
+                    className={`w-11 h-11 rounded-xl ${mod.accentBg} flex items-center justify-center`}
+                  >
                     <span className="material-symbols-outlined text-[24px]">{mod.icon}</span>
                   </div>
                   <span className="font-label-sm text-label-sm text-secondary font-bold">
@@ -657,7 +690,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 onClick={() => onNavigate('modules-and-student-hub', mod.id)}
                 className="w-full py-2.5 px-4 rounded-xl bg-surface-container-low hover:bg-primary hover:text-on-primary text-primary font-label-md text-label-md font-semibold transition-colors flex items-center justify-between"
               >
-                <span>Open {mod.title}</span>
+                <span>{mod.title}</span>
                 <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
               </button>
             </div>
@@ -674,15 +707,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
             <div className="space-y-space-xs flex-1">
               <span className="font-label-md text-label-md font-bold text-secondary uppercase tracking-wider">
-                Trust &amp; Transparency
+                {ext.homeExtra.trustLabel}
               </span>
               <h3 className="font-headline-lg text-headline-lg font-bold text-on-surface">
-                Privacy-First &amp; User-Controlled by Architecture
+                {ext.homeExtra.trustTitle}
               </h3>
               <p className="font-body-md text-body-md text-on-surface-variant">
-                Conversations stay temporary in browser memory by default. AI Sahaayi only saves
-                items to your account or local vault when you explicitly choose Save, and never
-                exposes AI API keys to the frontend.
+                {ext.homeExtra.trustDesc}
               </p>
             </div>
             <button
@@ -690,7 +721,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               onClick={() => onNavigate('admin-and-trust')}
               className="px-space-md py-2.5 rounded-lg bg-primary text-on-primary hover:bg-primary-container transition-colors font-label-lg text-label-lg font-semibold flex items-center gap-1.5 shrink-0"
             >
-              <span>Open Trust Manifesto</span>
+              <span>{ext.homeExtra.openTrustBtn}</span>
               <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
             </button>
           </div>
@@ -706,7 +737,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
 
         <div className="space-y-space-sm">
-          {FAQ_ITEMS.map((faq) => {
+          {ext.homeExtra.faq.map((faq) => {
             const isOpen = openFaq === faq.id;
             return (
               <div

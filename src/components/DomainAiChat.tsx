@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { getBcp47ForLang, usePreferences } from '../contexts/PreferencesContext';
 import { AiModelId, CategoryKey } from '../data/sahaayiData';
+import { getExtText } from '../i18n/moduleTranslations';
 import { Language, TRANSLATIONS } from '../i18n/translations';
 import { safeFetchJson } from '../utils/safeJson';
+import { PermissionPromptModal } from './PermissionPromptModal';
 
 export interface DomainChatMsg {
   id: string;
@@ -10,6 +13,7 @@ export interface DomainChatMsg {
   category?: string;
   categoryKey?: string;
   urgency?: string;
+  detectedLanguage?: string;
   isCrisisOrSafety?: boolean;
   clarifyingQuestions?: string[];
   actionItems?: string[];
@@ -66,6 +70,16 @@ export const DomainAiChat: React.FC<DomainAiChatProps> = ({
   compact = false,
 }) => {
   const t = TRANSLATIONS[language].ai;
+  const ext = getExtText(language);
+  const {
+    soundEnabled,
+    voiceOutputEnabled,
+    micConsentExplained,
+    requestMicrophoneAccess,
+    speakText,
+    stopSpeaking,
+  } = usePreferences();
+
   const [messages, setMessages] = useState<DomainChatMsg[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -73,12 +87,21 @@ export const DomainAiChat: React.FC<DomainAiChatProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
   const [listening, setListening] = useState(false);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [showMicModal, setShowMicModal] = useState(false);
+
   const endRef = useRef<HTMLDivElement>(null);
   const autoFiredRef = useRef<string | null>(null);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, [stopSpeaking]);
 
   const sendMessage = async (textOverride?: string, historyOverride?: DomainChatMsg[]) => {
     const content = (textOverride ?? input).trim();
@@ -120,6 +143,7 @@ export const DomainAiChat: React.FC<DomainAiChatProps> = ({
         category: data.category,
         categoryKey: data.categoryKey,
         urgency: data.urgency,
+        detectedLanguage: data.detectedLanguage,
         isCrisisOrSafety: Boolean(data.isCrisisOrSafety),
         clarifyingQuestions: Array.isArray(data.clarifyingQuestions) ? data.clarifyingQuestions : [],
         actionItems: Array.isArray(data.actionItems) ? data.actionItems : [],
@@ -156,14 +180,24 @@ export const DomainAiChat: React.FC<DomainAiChatProps> = ({
     void sendMessage(userText, prior);
   };
 
-  const handleVoiceInput = () => {
+  const startVoiceRecognition = async () => {
+    const micRes = await requestMicrophoneAccess();
+    if (!micRes.ok) {
+      setErrorMsg(micRes.error || 'Microphone permission denied.');
+      return;
+    }
     const SpeechRec =
-      (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
-        .SpeechRecognition ||
-      (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
+      (
+        window as unknown as {
+          SpeechRecognition?: new () => unknown;
+          webkitSpeechRecognition?: new () => unknown;
+        }
+      ).SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => unknown })
+        .webkitSpeechRecognition;
 
     if (!SpeechRec) {
-      setErrorMsg('Voice input is not supported in this browser.');
+      setErrorMsg(ext.voicePage.browserNote);
       return;
     }
 
@@ -174,15 +208,7 @@ export const DomainAiChat: React.FC<DomainAiChatProps> = ({
       onend: () => void;
       start: () => void;
     };
-    const langMap: Record<Language, string> = {
-      en: 'en-IN',
-      ta: 'ta-IN',
-      hi: 'hi-IN',
-      te: 'te-IN',
-      ml: 'ml-IN',
-      kn: 'kn-IN',
-    };
-    rec.lang = langMap[language] || 'en-IN';
+    rec.lang = getBcp47ForLang(language);
     setListening(true);
     rec.onresult = (ev) => {
       const transcript = ev.results?.[0]?.[0]?.transcript || '';
@@ -191,6 +217,24 @@ export const DomainAiChat: React.FC<DomainAiChatProps> = ({
     rec.onerror = () => setListening(false);
     rec.onend = () => setListening(false);
     rec.start();
+  };
+
+  const toggleSpeak = (m: DomainChatMsg) => {
+    if (speakingId === m.id) {
+      stopSpeaking();
+      setSpeakingId(null);
+      return;
+    }
+    if (!soundEnabled || !voiceOutputEnabled) {
+      setErrorMsg('Sound or AI voice playback is muted. Enable it from the header Sound icon or Settings.');
+      return;
+    }
+    const started = speakText(m.text, m.detectedLanguage || language, () => setSpeakingId(null));
+    if (!started) {
+      setErrorMsg('Voice synthesis is unavailable in this browser.');
+    } else {
+      setSpeakingId(m.id);
+    }
   };
 
   return (
@@ -255,21 +299,21 @@ export const DomainAiChat: React.FC<DomainAiChatProps> = ({
                   <div className="p-3 rounded-xl bg-error-container text-on-error-container font-body-sm text-body-sm flex items-start gap-2">
                     <span className="material-symbols-outlined text-[18px] shrink-0">emergency</span>
                     <div>
-                      <strong>Human Support Available Now:</strong>{' '}
+                      <strong>24×7 Helplines:</strong>{' '}
                       <a href="tel:112" className="underline font-bold">
-                        Call 112
+                        112
                       </a>{' '}
                       ·{' '}
                       <a href="tel:181" className="underline font-bold">
-                        Women Helpline 181
+                        181
                       </a>{' '}
                       ·{' '}
                       <a href="tel:1930" className="underline font-bold">
-                        Cyber Crime 1930
+                        1930
                       </a>{' '}
                       ·{' '}
                       <a href="tel:14416" className="underline font-bold">
-                        Tele-MANAS 14416
+                        14416
                       </a>
                     </div>
                   </div>
@@ -281,9 +325,6 @@ export const DomainAiChat: React.FC<DomainAiChatProps> = ({
 
                 {m.clarifyingQuestions && m.clarifyingQuestions.length > 0 && (
                   <div className="p-3 rounded-xl bg-primary-fixed/35 space-y-1">
-                    <div className="font-label-sm text-label-sm font-bold text-primary">
-                      To tailor this further:
-                    </div>
                     {m.clarifyingQuestions.map((q, i) => (
                       <button
                         key={i}
@@ -347,7 +388,7 @@ export const DomainAiChat: React.FC<DomainAiChatProps> = ({
                   </div>
                 )}
 
-                {/* Action Bar: Copy, Save, Regenerate */}
+                {/* Action Bar: Copy, Listen TTS, Save, Regenerate */}
                 <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-outline-variant/25">
                   <button
                     type="button"
@@ -359,6 +400,17 @@ export const DomainAiChat: React.FC<DomainAiChatProps> = ({
                     className="px-2.5 py-1 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-primary font-label-sm text-label-sm font-semibold"
                   >
                     {copiedId === m.id ? t.copied : t.copy}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleSpeak(m)}
+                    className="px-2.5 py-1 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-primary font-label-sm text-label-sm font-semibold flex items-center gap-1"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">
+                      {speakingId === m.id ? 'stop_circle' : 'volume_up'}
+                    </span>
+                    <span>{speakingId === m.id ? t.stopSpeaking : t.listenAloud}</span>
                   </button>
 
                   {onSaveResponse && (
@@ -398,7 +450,7 @@ export const DomainAiChat: React.FC<DomainAiChatProps> = ({
             <span className="material-symbols-outlined animate-spin text-primary text-[18px]">
               progress_activity
             </span>
-            <span>Thinking...</span>
+            <span>{TRANSLATIONS[language].common.loading}</span>
           </div>
         )}
 
@@ -419,8 +471,12 @@ export const DomainAiChat: React.FC<DomainAiChatProps> = ({
       >
         <button
           type="button"
-          onClick={handleVoiceInput}
+          onClick={() => {
+            if (!micConsentExplained) setShowMicModal(true);
+            else void startVoiceRecognition();
+          }}
           title={t.voiceInput}
+          aria-label={t.voiceInput}
           className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
             listening
               ? 'bg-error text-on-error'
@@ -433,7 +489,7 @@ export const DomainAiChat: React.FC<DomainAiChatProps> = ({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={t.placeholder}
+          placeholder={listening ? t.listening : t.placeholder}
           className="flex-1 bg-surface-container-lowest rounded-xl px-3.5 py-2 text-on-surface font-body-sm text-body-sm focus:outline-2 focus:outline-primary"
         />
         <button
@@ -444,6 +500,17 @@ export const DomainAiChat: React.FC<DomainAiChatProps> = ({
           {t.send}
         </button>
       </form>
+
+      <PermissionPromptModal
+        open={showMicModal}
+        kind="microphone"
+        language={language}
+        onCancel={() => setShowMicModal(false)}
+        onConfirm={() => {
+          setShowMicModal(false);
+          void startVoiceRecognition();
+        }}
+      />
     </div>
   );
 };

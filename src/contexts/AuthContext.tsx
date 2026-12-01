@@ -152,14 +152,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  const signInWithGoogle = async (preferredLanguage: Language = 'en') => {
-    setEmailProviderMissingNote(null);
-    const cred = await signInWithPopup(auth, googleProvider);
-    await ensureUserProfile(cred.user, preferredLanguage);
-  };
-
-  const mapEmailAuthError = (err: unknown): never => {
+  const mapAuthError = (err: unknown): never => {
     const code = (err as { code?: string })?.code || '';
+    if (code === 'auth/unauthorized-domain') {
+      const currentHost =
+        typeof window !== 'undefined' && window.location?.hostname
+          ? window.location.hostname
+          : 'this domain';
+      throw new Error(
+        `Google Sign-In is blocked because "${currentHost}" is not in Firebase Authorized Domains. Please refresh after Firebase setup sync or add "${currentHost}" in Firebase Console -> Authentication -> Settings -> Authorized domains.`
+      );
+    }
+    if (code === 'auth/popup-blocked') {
+      throw new Error(
+        'Sign-in popup was blocked by your browser. Please allow popups for this site and try again.'
+      );
+    }
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      throw new Error('Sign-in was cancelled before completion. Please try again.');
+    }
+    if (code === 'auth/network-request-failed') {
+      throw new Error('Network error while contacting Firebase Authentication. Please check your connection and try again.');
+    }
+    if (code === 'auth/too-many-requests') {
+      throw new Error('Too many sign-in attempts. Please wait a moment and try again.');
+    }
     if (code === 'auth/operation-not-allowed' || code === 'auth/configuration-not-found') {
       const msg =
         'Email/Password sign-in is not yet enabled in Firebase Console. Open Firebase Console -> Authentication -> Sign-in method -> enable "Email/Password", or use "Continue with Google" right now.';
@@ -178,6 +195,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     throw err instanceof Error ? err : new Error(String(err));
   };
 
+  const signInWithGoogle = async (preferredLanguage: Language = 'en') => {
+    setEmailProviderMissingNote(null);
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      await ensureUserProfile(cred.user, preferredLanguage);
+    } catch (err) {
+      mapAuthError(err);
+    }
+  };
+
   const registerWithEmail = async (
     name: string,
     email: string,
@@ -193,7 +220,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await sendEmailVerification(cred.user);
       await ensureUserProfile(cred.user, preferredLanguage);
     } catch (err) {
-      mapEmailAuthError(err);
+      mapAuthError(err);
     }
   };
 
@@ -203,7 +230,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
       await ensureUserProfile(cred.user);
     } catch (err) {
-      mapEmailAuthError(err);
+      mapAuthError(err);
     }
   };
 
@@ -212,7 +239,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await sendPasswordResetEmail(auth, email.trim());
     } catch (err) {
-      mapEmailAuthError(err);
+      mapAuthError(err);
     }
   };
 

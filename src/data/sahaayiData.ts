@@ -3,6 +3,20 @@ import { Language } from '../i18n/translations';
 export type PageId =
   | 'home'
   | 'ai-assistant'
+  | 'academic-assistance'
+  | 'career-guidance'
+  | 'womens-safety'
+  | 'safe-journey'
+  | 'womens-health'
+  | 'akka-didi'
+  | 'beauty-studio'
+  | 'independence-journey'
+  | 'money-survival'
+  | 'role-model-matcher'
+  | 'herreport-ai'
+  | 'mood-wellbeing'
+  | 'voice-assistant'
+  | 'settings-language'
   | 'interactive-planner'
   | 'student-hub'
   | 'modules-and-student-hub'
@@ -21,6 +35,72 @@ export type CategoryKey =
   | 'leadership';
 
 export type AiModelId = 'gemini-4-hydrogen' | 'gemini-3.1-flash-lite';
+
+export interface UnifiedNavItem {
+  id: PageId;
+  group: 'core' | 'safety_health' | 'empowerment' | 'tools';
+  icon: string;
+  navKey:
+    | 'home'
+    | 'aiAssistant'
+    | 'academicAssistance'
+    | 'careerGuidance'
+    | 'womensSafety'
+    | 'safeJourney'
+    | 'womensHealth'
+    | 'akkaDidi'
+    | 'beautyStudio'
+    | 'independenceJourney'
+    | 'moneySurvival'
+    | 'roleModelMatcher'
+    | 'herreportAi'
+    | 'moodWellbeing'
+    | 'voiceAssistant'
+    | 'settingsLanguage';
+}
+
+export const UNIFIED_NAV_ITEMS: UnifiedNavItem[] = [
+  { id: 'home', group: 'core', icon: 'home', navKey: 'home' },
+  { id: 'ai-assistant', group: 'core', icon: 'auto_awesome', navKey: 'aiAssistant' },
+  { id: 'academic-assistance', group: 'core', icon: 'school', navKey: 'academicAssistance' },
+  { id: 'career-guidance', group: 'core', icon: 'rocket_launch', navKey: 'careerGuidance' },
+  { id: 'role-model-matcher', group: 'core', icon: 'diversity_3', navKey: 'roleModelMatcher' },
+  { id: 'womens-safety', group: 'safety_health', icon: 'shield', navKey: 'womensSafety' },
+  { id: 'safe-journey', group: 'safety_health', icon: 'navigation', navKey: 'safeJourney' },
+  { id: 'herreport-ai', group: 'safety_health', icon: 'gavel', navKey: 'herreportAi' },
+  { id: 'womens-health', group: 'safety_health', icon: 'favorite', navKey: 'womensHealth' },
+  { id: 'akka-didi', group: 'empowerment', icon: 'diversity_1', navKey: 'akkaDidi' },
+  { id: 'beauty-studio', group: 'empowerment', icon: 'face_retouching_natural', navKey: 'beautyStudio' },
+  { id: 'independence-journey', group: 'empowerment', icon: 'home_work', navKey: 'independenceJourney' },
+  { id: 'money-survival', group: 'empowerment', icon: 'savings', navKey: 'moneySurvival' },
+  { id: 'mood-wellbeing', group: 'tools', icon: 'mindfulness', navKey: 'moodWellbeing' },
+  { id: 'voice-assistant', group: 'tools', icon: 'mic', navKey: 'voiceAssistant' },
+  { id: 'settings-language', group: 'tools', icon: 'tune', navKey: 'settingsLanguage' },
+];
+
+export interface TrustedContact {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  relationship: string;
+}
+
+export interface SafeJourneyAlertState {
+  active: boolean;
+  journeyId: string;
+  origin: string;
+  destination: string;
+  travelMode: 'bus' | 'auto' | 'cab' | 'walking' | 'other';
+  expectedMinutes: number;
+  startedAt: string;
+  deadlineAt: number;
+  secondsLeft: number;
+  status: 'active' | 'overdue' | 'sos' | 'completed' | 'cancelled';
+  shareConsent: boolean;
+  selectedContactIds: string[];
+  coords?: { lat: number; lng: number; accuracy: number; capturedAt: string } | null;
+}
 
 export interface PlannerTask {
   id: string;

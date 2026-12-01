@@ -1,5 +1,6 @@
 import React from 'react';
 import { CategoryKey, PageId } from '../data/sahaayiData';
+import { getExtText } from '../i18n/moduleTranslations';
 import { Language, TRANSLATIONS } from '../i18n/translations';
 
 interface FooterProps {
@@ -9,13 +10,14 @@ interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({ language, onNavigate }) => {
   const t = TRANSLATIONS[language];
+  const ext = getExtText(language);
   const go = (page: PageId, moduleCategory?: CategoryKey) => {
     onNavigate(page, moduleCategory);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
-    <footer className="w-full bg-surface-container-low text-on-surface-variant py-space-xl mt-space-xl">
+    <footer className="w-full bg-surface-container-low text-on-surface-variant py-space-xl mt-space-xl no-print">
       <div className="w-full px-gutter max-w-7xl mx-auto flex flex-col gap-space-xl">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-space-lg">
           {/* Col 1 */}
@@ -25,111 +27,124 @@ export const Footer: React.FC<FooterProps> = ({ language, onNavigate }) => {
             </span>
             <p className="font-body-sm text-body-sm text-on-surface-variant">{t.tagline}</p>
             <p className="font-label-sm text-label-sm text-on-surface-variant">
-              Women Empowerment &amp; Student Support Platform • Multilingual &amp; User-Controlled Privacy.
+              {ext.homeExtra.trustDesc}
             </p>
-            <div className="pt-1">
-              <div className="inline-flex items-center gap-2 px-space-sm py-1 rounded-full bg-surface-container-highest text-on-surface font-label-sm text-label-sm">
-                <span className="w-2 h-2 rounded-full bg-secondary" />
-                <span>Temporary Session by Default</span>
-              </div>
-            </div>
           </div>
 
-          {/* Col 2 */}
+          {/* Col 2: Safety, Health & Empowerment */}
           <div className="space-y-space-sm">
-            <h3 className="font-title-md text-title-md text-on-surface">{t.nav.modules}</h3>
+            <h3 className="font-title-md text-title-md text-on-surface">
+              {ext.unifiedNav.groups.safety_health}
+            </h3>
             <ul className="space-y-1.5 font-body-sm text-body-sm">
               <li>
                 <button
                   type="button"
-                  onClick={() => go('modules-and-student-hub', 'academics')}
+                  onClick={() => go('safe-journey')}
                   className="hover:text-primary transition-colors text-left"
                 >
-                  Academic Assistance
+                  {ext.unifiedNav.safeJourney}
                 </button>
               </li>
               <li>
                 <button
                   type="button"
-                  onClick={() => go('modules-and-student-hub', 'career')}
+                  onClick={() => go('womens-health')}
                   className="hover:text-primary transition-colors text-left"
                 >
-                  Career Guidance &amp; Placement
+                  {ext.unifiedNav.womensHealth}
                 </button>
               </li>
               <li>
                 <button
                   type="button"
-                  onClick={() => go('modules-and-student-hub', 'wellbeing')}
+                  onClick={() => go('herreport-ai')}
                   className="hover:text-primary transition-colors text-left"
                 >
-                  Emotional Wellbeing
+                  {ext.unifiedNav.herreportAi}
                 </button>
               </li>
               <li>
                 <button
                   type="button"
-                  onClick={() => go('modules-and-student-hub', 'safety')}
+                  onClick={() => go('akka-didi')}
                   className="hover:text-primary transition-colors text-left"
                 >
-                  Digital Safety &amp; Cyber Awareness
+                  {ext.unifiedNav.akkaDidi}
                 </button>
               </li>
             </ul>
           </div>
 
-          {/* Col 3 */}
+          {/* Col 3: Growth & Tools */}
           <div className="space-y-space-sm">
-            <h3 className="font-title-md text-title-md text-on-surface">Platform Ecosystem</h3>
+            <h3 className="font-title-md text-title-md text-on-surface">
+              {ext.unifiedNav.groups.empowerment}
+            </h3>
             <ul className="space-y-1.5 font-body-sm text-body-sm">
               <li>
                 <button
                   type="button"
-                  onClick={() => go('student-hub')}
+                  onClick={() => go('beauty-studio')}
                   className="hover:text-primary transition-colors text-left"
                 >
-                  {t.nav.studentHub}
+                  {ext.unifiedNav.beautyStudio}
                 </button>
               </li>
               <li>
                 <button
                   type="button"
-                  onClick={() => go('interactive-planner')}
+                  onClick={() => go('independence-journey')}
                   className="hover:text-primary transition-colors text-left"
                 >
-                  {t.nav.planner}
+                  {ext.unifiedNav.independenceJourney}
                 </button>
               </li>
               <li>
                 <button
                   type="button"
-                  onClick={() => go('saved-items')}
+                  onClick={() => go('money-survival')}
                   className="hover:text-primary transition-colors text-left"
                 >
-                  {t.nav.saved}
+                  {ext.unifiedNav.moneySurvival}
                 </button>
               </li>
               <li>
                 <button
                   type="button"
-                  onClick={() => go('admin-and-trust')}
+                  onClick={() => go('role-model-matcher')}
                   className="hover:text-primary transition-colors text-left"
                 >
-                  {t.nav.trust}
+                  {ext.unifiedNav.roleModelMatcher}
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => go('voice-assistant')}
+                  className="hover:text-primary transition-colors text-left"
+                >
+                  {ext.unifiedNav.voiceAssistant}
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => go('settings-language')}
+                  className="hover:text-primary transition-colors text-left"
+                >
+                  {ext.unifiedNav.settingsLanguage}
                 </button>
               </li>
             </ul>
           </div>
 
-          {/* Col 4 */}
+          {/* Col 4: Verified Helplines */}
           <div className="space-y-space-sm">
             <h3 className="font-title-md text-title-md text-on-surface">{t.nav.resources}</h3>
-            <p className="font-body-sm text-body-sm text-on-surface-variant">
-              Direct verified emergency &amp; support lines:
-            </p>
             <div className="space-y-1 font-label-sm text-label-sm text-on-surface">
               <p className="font-semibold text-primary">
-                Emergency / Women:{' '}
+                ERSS / Women:{' '}
                 <a href="tel:112" className="underline font-normal text-on-surface">
                   112
                 </a>{' '}
@@ -150,15 +165,28 @@ export const Footer: React.FC<FooterProps> = ({ language, onNavigate }) => {
                   14416 (24×7)
                 </a>
               </p>
+              <p className="font-semibold text-primary">
+                NALSA Legal Aid:{' '}
+                <a href="tel:15100" className="underline font-normal text-on-surface">
+                  15100
+                </a>
+              </p>
             </div>
-            <div className="pt-space-xs">
+            <div className="pt-space-xs flex flex-wrap gap-3">
               <button
                 type="button"
                 onClick={() => go('verified-resources')}
                 className="inline-flex items-center gap-1 font-label-sm text-label-sm text-secondary hover:text-primary font-semibold"
               >
-                <span>Open Verified Directory</span>
+                <span>{ext.unifiedNav.verifiedDirectory}</span>
                 <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => go('admin-and-trust')}
+                className="inline-flex items-center gap-1 font-label-sm text-label-sm text-primary font-semibold"
+              >
+                <span>{ext.unifiedNav.trustManifesto}</span>
               </button>
             </div>
           </div>
@@ -167,11 +195,7 @@ export const Footer: React.FC<FooterProps> = ({ language, onNavigate }) => {
         <div className="p-space-md rounded-xl bg-surface-container text-on-surface-variant font-body-sm text-body-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-space-sm">
           <div className="flex items-start gap-space-sm">
             <span className="material-symbols-outlined text-secondary shrink-0 mt-0.5">shield</span>
-            <p>
-              <span className="font-semibold text-on-surface">Transparent AI Notice:</span> AI
-              Sahaayi provides informational guidance and productivity support; it is not infallible
-              and does not replace doctors, licensed therapists, or legal advocates.
-            </p>
+            <p>{ext.womensHealth.medicalDisclaimer}</p>
           </div>
           <span className="font-label-sm text-label-sm shrink-0">© 2026 AI SAHAAYI 2.0</span>
         </div>

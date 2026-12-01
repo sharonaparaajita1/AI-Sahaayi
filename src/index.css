@@ -60,17 +60,17 @@
   --spacing-space-lg: 1.5rem;
   --spacing-space-xl: 2.5rem;
 
-  --font-display-hero: "Manrope", "Noto Sans Tamil", sans-serif;
-  --font-headline-lg: "Manrope", "Noto Sans Tamil", sans-serif;
-  --font-headline-md: "Manrope", "Noto Sans Tamil", sans-serif;
-  --font-headline-sm: "Manrope", "Noto Sans Tamil", sans-serif;
-  --font-body-lg: "Plus Jakarta Sans", "Noto Sans Tamil", sans-serif;
-  --font-body-md: "Plus Jakarta Sans", "Noto Sans Tamil", sans-serif;
-  --font-body-sm: "Plus Jakarta Sans", "Noto Sans Tamil", sans-serif;
-  --font-title-md: "Plus Jakarta Sans", "Noto Sans Tamil", sans-serif;
-  --font-label-lg: "Plus Jakarta Sans", "Noto Sans Tamil", sans-serif;
-  --font-label-md: "Plus Jakarta Sans", "Noto Sans Tamil", sans-serif;
-  --font-label-sm: "Plus Jakarta Sans", "Noto Sans Tamil", sans-serif;
+  --font-display-hero: "Manrope", "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Malayalam", "Noto Sans Kannada", sans-serif;
+  --font-headline-lg: "Manrope", "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Malayalam", "Noto Sans Kannada", sans-serif;
+  --font-headline-md: "Manrope", "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Malayalam", "Noto Sans Kannada", sans-serif;
+  --font-headline-sm: "Manrope", "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Malayalam", "Noto Sans Kannada", sans-serif;
+  --font-body-lg: "Plus Jakarta Sans", "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Malayalam", "Noto Sans Kannada", sans-serif;
+  --font-body-md: "Plus Jakarta Sans", "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Malayalam", "Noto Sans Kannada", sans-serif;
+  --font-body-sm: "Plus Jakarta Sans", "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Malayalam", "Noto Sans Kannada", sans-serif;
+  --font-title-md: "Plus Jakarta Sans", "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Malayalam", "Noto Sans Kannada", sans-serif;
+  --font-label-lg: "Plus Jakarta Sans", "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Malayalam", "Noto Sans Kannada", sans-serif;
+  --font-label-md: "Plus Jakarta Sans", "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Malayalam", "Noto Sans Kannada", sans-serif;
+  --font-label-sm: "Plus Jakarta Sans", "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Malayalam", "Noto Sans Kannada", sans-serif;
 }
 
 @layer base {
@@ -80,7 +80,7 @@
     padding: 0;
     background-color: #faf8fd;
     color: #1b1b1f;
-    font-family: "Plus Jakarta Sans", "Noto Sans Tamil", sans-serif;
+    font-family: "Plus Jakarta Sans", "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Malayalam", "Noto Sans Kannada", sans-serif;
     overscroll-behavior: none;
   }
 

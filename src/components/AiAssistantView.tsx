@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { getBcp47ForLang, usePreferences } from '../contexts/PreferencesContext';
 import { AiModelId, CategoryKey, PageId } from '../data/sahaayiData';
+import { getExtText } from '../i18n/moduleTranslations';
 import { LANGUAGE_OPTIONS, Language, TRANSLATIONS } from '../i18n/translations';
 import { parseApiResponse, safeFetchJson, safeParseSsePayload } from '../utils/safeJson';
+import { PermissionPromptModal } from './PermissionPromptModal';
 
 export interface AssistantChatMessage {
   id: string;
@@ -37,24 +40,26 @@ interface AiAssistantViewProps {
   pendingPrompt: string | null;
   onConsumePendingPrompt: () => void;
   onSendStepsToPlanner: (
-    steps: (string | { title: string; category?: string; priority?: 'Urgent & Important' | 'Important & Scheduled' | 'Quick Win' | 'Routine'; dueDate?: string })[],
+    steps: (
+      | string
+      | {
+          title: string;
+          category?: string;
+          priority?: 'Urgent & Important' | 'Important & Scheduled' | 'Quick Win' | 'Routine';
+          dueDate?: string;
+        }
+    )[],
     category: CategoryKey,
     source: string
   ) => void;
   onSaveResponse: (title: string, category: string, description: string) => void;
-  onSubmitReport: (reportType: 'ai_response' | 'resource' | 'general', targetTitle: string, details: string) => Promise<void>;
+  onSubmitReport: (
+    reportType: 'ai_response' | 'resource' | 'general',
+    targetTitle: string,
+    details: string
+  ) => Promise<void>;
   onNavigate: (page: PageId, moduleCategory?: CategoryKey) => void;
 }
-
-const DOMAIN_OPTIONS = [
-  { id: 'general', label: 'All Support Areas', icon: 'auto_awesome' },
-  { id: 'academics', label: 'Academics', icon: 'school' },
-  { id: 'career', label: 'Career & Placements', icon: 'rocket_launch' },
-  { id: 'wellbeing', label: 'Emotional Wellbeing', icon: 'mindfulness' },
-  { id: 'safety', label: 'Digital Safety', icon: 'shield' },
-  { id: 'financial', label: 'Financial Awareness', icon: 'payments' },
-  { id: 'leadership', label: 'Personal Growth', icon: 'military_tech' },
-];
 
 const QUICK_STARTERS = [
   'I need a 10-day study timetable for 4 semester exams.',
@@ -76,10 +81,20 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
   onNavigate,
 }) => {
   const t = TRANSLATIONS[language];
+  const ext = getExtText(language);
+  const {
+    soundEnabled,
+    voiceOutputEnabled,
+    micConsentExplained,
+    requestMicrophoneAccess,
+    speakText,
+    stopSpeaking,
+  } = usePreferences();
+
   const [input, setInput] = useState('');
   const [selectedModel, setSelectedModel] = useState<AiModelId>('gemini-4-hydrogen');
   const [responseMode, setResponseMode] = useState<'structured' | 'stream'>('structured');
-  const [aiLang, setAiLang] = useState<'auto' | Language>('auto');
+  const [aiLang, setAiLang] = useState<'auto' | Language>(language);
   const [domain, setDomain] = useState<string>('general');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -88,6 +103,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
   const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
   const [listening, setListening] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [showMicExplainModal, setShowMicExplainModal] = useState(false);
 
   const [reportTargetMsg, setReportTargetMsg] = useState<AssistantChatMessage | null>(null);
   const [reportDetails, setReportDetails] = useState('');
@@ -96,16 +112,31 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    setAiLang(language);
+  }, [language]);
+
+  useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
 
   useEffect(() => {
     return () => {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopSpeaking();
     };
-  }, []);
+  }, [stopSpeaking]);
+
+  const domainOptions = [
+    { id: 'general', label: ext.unifiedNav.aiAssistant, icon: 'auto_awesome' },
+    { id: 'academics', label: ext.unifiedNav.academicAssistance, icon: 'school' },
+    { id: 'career', label: ext.unifiedNav.careerGuidance, icon: 'rocket_launch' },
+    { id: 'wellbeing', label: ext.unifiedNav.moodWellbeing, icon: 'mindfulness' },
+    { id: 'safety', label: ext.unifiedNav.womensSafety, icon: 'shield' },
+    { id: 'akka_didi', label: ext.unifiedNav.akkaDidi, icon: 'diversity_1' },
+    { id: 'womens_health', label: ext.unifiedNav.womensHealth, icon: 'favorite' },
+    { id: 'beauty_studio', label: ext.unifiedNav.beautyStudio, icon: 'face_retouching_natural' },
+    { id: 'independence', label: ext.unifiedNav.independenceJourney, icon: 'home_work' },
+    { id: 'herreport', label: ext.unifiedNav.herreportAi, icon: 'gavel' },
+  ];
 
   const sendStructuredChat = async (history: AssistantChatMessage[]) => {
     const { ok, data } = await safeFetchJson<
@@ -115,7 +146,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messages: history.map((m) => ({ role: m.role, text: m.text })),
-        language: aiLang === 'auto' ? 'auto' : aiLang,
+        language: aiLang,
         domain,
         model: selectedModel,
       }),
@@ -151,7 +182,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messages: history.map((m) => ({ role: m.role, text: m.text })),
-        language: aiLang === 'auto' ? 'auto' : aiLang,
+        language: aiLang,
         domain,
         model: selectedModel,
       }),
@@ -170,8 +201,8 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
       id: aiMsgId,
       role: 'assistant',
       text: '',
-      category: DOMAIN_OPTIONS.find((d) => d.id === domain)?.label || 'AI Guidance',
-      categoryKey: (domain === 'general' ? 'academics' : domain) as CategoryKey,
+      category: domainOptions.find((d) => d.id === domain)?.label || 'AI Guidance',
+      categoryKey: 'academics',
       modelUsed: selectedModel,
     };
     onMessagesChange([...history, initialAiMsg]);
@@ -189,9 +220,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
       for (const line of dataLines) {
         const payload = safeParseSsePayload<{ error?: string; chunk?: string }>(line);
         if (!payload) continue;
-        if (payload.error) {
-          throw new Error(payload.error);
-        }
+        if (payload.error) throw new Error(payload.error);
         if (payload.chunk) {
           accumulated += payload.chunk;
           onMessagesChange((prev) =>
@@ -205,17 +234,13 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
       while (true) {
         const { value, done } = await reader.read();
         if (done) {
-          if (buffer.trim()) {
-            processEvent(buffer);
-          }
+          if (buffer.trim()) processEvent(buffer);
           break;
         }
         buffer += decoder.decode(value, { stream: true });
         const events = buffer.split(/\r?\n\r?\n/);
         buffer = events.pop() || '';
-        for (const evt of events) {
-          processEvent(evt);
-        }
+        for (const evt of events) processEvent(evt);
       }
     } catch (err) {
       if (!accumulated) {
@@ -273,14 +298,25 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
     void handleSend(promptText, prior);
   };
 
-  const handleVoiceInput = () => {
+  const startVoiceRecognition = async () => {
+    const micCheck = await requestMicrophoneAccess();
+    if (!micCheck.ok) {
+      setErrorMsg(micCheck.error || 'Microphone permission is required for voice input.');
+      return;
+    }
+
     const SpeechRec =
-      (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
-        .SpeechRecognition ||
-      (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
+      (
+        window as unknown as {
+          SpeechRecognition?: new () => unknown;
+          webkitSpeechRecognition?: new () => unknown;
+        }
+      ).SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => unknown })
+        .webkitSpeechRecognition;
 
     if (!SpeechRec) {
-      setErrorMsg('Voice input is not supported in this browser.');
+      setErrorMsg(ext.voicePage.browserNote);
       return;
     }
 
@@ -291,16 +327,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
       onend: () => void;
       start: () => void;
     };
-    const langMap: Record<Language, string> = {
-      en: 'en-IN',
-      ta: 'ta-IN',
-      hi: 'hi-IN',
-      te: 'te-IN',
-      ml: 'ml-IN',
-      kn: 'kn-IN',
-    };
-    const activeVoiceLang = aiLang === 'auto' ? language : aiLang;
-    rec.lang = langMap[activeVoiceLang] || 'en-IN';
+    rec.lang = getBcp47ForLang(aiLang, language);
     setListening(true);
     rec.onresult = (ev) => {
       const transcript = ev.results?.[0]?.[0]?.transcript || '';
@@ -311,31 +338,30 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
     rec.start();
   };
 
-  const toggleSpeak = (msg: AssistantChatMessage) => {
-    if (!('speechSynthesis' in window)) {
-      setErrorMsg('Text-to-speech playback is not supported in this browser.');
+  const handleVoiceButtonClick = () => {
+    if (!micConsentExplained) {
+      setShowMicExplainModal(true);
       return;
     }
+    void startVoiceRecognition();
+  };
+
+  const toggleSpeak = (msg: AssistantChatMessage) => {
     if (speakingId === msg.id) {
-      window.speechSynthesis.cancel();
+      stopSpeaking();
       setSpeakingId(null);
       return;
     }
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(msg.text);
-    const voiceLangMap: Record<string, string> = {
-      en: 'en-IN',
-      ta: 'ta-IN',
-      hi: 'hi-IN',
-      te: 'te-IN',
-      ml: 'ml-IN',
-      kn: 'kn-IN',
-    };
-    utter.lang = voiceLangMap[msg.detectedLanguage || language] || 'en-IN';
-    utter.onend = () => setSpeakingId(null);
-    utter.onerror = () => setSpeakingId(null);
-    setSpeakingId(msg.id);
-    window.speechSynthesis.speak(utter);
+    if (!soundEnabled || !voiceOutputEnabled) {
+      setErrorMsg('Sound or AI voice playback is muted. Enable it from the top Sound icon or Settings & Language.');
+      return;
+    }
+    const ok = speakText(msg.text, msg.detectedLanguage || language, () => setSpeakingId(null));
+    if (!ok) {
+      setErrorMsg('Text-to-speech playback is not supported in this browser.');
+    } else {
+      setSpeakingId(msg.id);
+    }
   };
 
   const handleSubmitReport = async (e: React.FormEvent) => {
@@ -419,7 +445,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
 
       {/* Domain Focus Strip */}
       <div className="flex flex-wrap items-center gap-2">
-        {DOMAIN_OPTIONS.map((opt) => (
+        {domainOptions.map((opt) => (
           <button
             key={opt.id}
             type="button"
@@ -446,10 +472,10 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
               </div>
               <div>
                 <h2 className="font-headline-sm text-headline-sm font-bold text-primary">
-                  How can AI Sahaayi support you right now?
+                  {t.ai.title}
                 </h2>
                 <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-                  Ask in English, தமிழ், हिन्दी, తెలుగు, മലയാളം, or ಕನ್ನಡ — or try a prompt below.
+                  {t.ai.subtitle}
                 </p>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-left">
@@ -491,7 +517,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
                       )}
                       {msg.emotionalTone && (
                         <span className="font-label-sm text-label-sm text-secondary font-medium">
-                          Tone: {msg.emotionalTone}
+                          {msg.emotionalTone}
                         </span>
                       )}
                     </div>
@@ -505,13 +531,26 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
                   {msg.isCrisisOrSafety && (
                     <div className="p-3.5 rounded-xl bg-error-container text-on-error-container font-body-sm text-body-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-start gap-2">
-                        <span className="material-symbols-outlined text-[20px] shrink-0">emergency</span>
+                        <span className="material-symbols-outlined text-[20px] shrink-0">
+                          emergency
+                        </span>
                         <div>
-                          <strong>Verified Human Support Available 24×7:</strong> Call{' '}
-                          <a href="tel:112" className="underline font-bold">112</a> (Emergency),{' '}
-                          <a href="tel:181" className="underline font-bold">181</a> (Women Helpline),{' '}
-                          <a href="tel:1930" className="underline font-bold">1930</a> (Cyber Crime), or{' '}
-                          <a href="tel:14416" className="underline font-bold">14416</a> (Tele-MANAS).
+                          <strong>24×7 Human Support:</strong>{' '}
+                          <a href="tel:112" className="underline font-bold">
+                            112
+                          </a>{' '}
+                          ·{' '}
+                          <a href="tel:181" className="underline font-bold">
+                            181
+                          </a>{' '}
+                          ·{' '}
+                          <a href="tel:1930" className="underline font-bold">
+                            1930
+                          </a>{' '}
+                          ·{' '}
+                          <a href="tel:14416" className="underline font-bold">
+                            14416
+                          </a>
                         </div>
                       </div>
                       <button
@@ -519,20 +558,17 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
                         onClick={() => onNavigate('verified-resources')}
                         className="px-3 py-1.5 rounded-lg bg-on-error-container text-on-error font-label-sm text-label-sm font-bold shrink-0"
                       >
-                        Verified Directory →
+                        {ext.unifiedNav.verifiedDirectory} →
                       </button>
                     </div>
                   )}
 
                   <div className="font-body-md text-body-md text-on-surface whitespace-pre-wrap leading-relaxed">
-                    {msg.text || (loading ? 'Streaming response...' : '')}
+                    {msg.text || (loading ? t.common.loading : '')}
                   </div>
 
                   {msg.clarifyingQuestions && msg.clarifyingQuestions.length > 0 && (
                     <div className="p-3 rounded-xl bg-primary-fixed/35 space-y-1.5">
-                      <div className="font-label-sm text-label-sm font-bold text-primary">
-                        Clarifying Questions (click to answer):
-                      </div>
                       {msg.clarifyingQuestions.map((q, i) => (
                         <button
                           key={i}
@@ -550,7 +586,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
                     <div className="p-3.5 rounded-xl bg-surface-container-lowest space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-label-sm text-label-sm font-bold text-primary">
-                          Step-by-Step Action Plan
+                          Action Steps
                         </span>
                         <button
                           type="button"
@@ -605,7 +641,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
                                 href={`tel:${c.numberOrUrl.replace(/[^0-9+]/g, '')}`}
                                 className="px-2.5 py-1 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm font-bold shrink-0"
                               >
-                                Call {c.numberOrUrl}
+                                {t.common.callNow}: {c.numberOrUrl}
                               </a>
                             ) : (
                               <span className="px-2.5 py-1 rounded-lg bg-surface-container text-primary font-label-sm text-label-sm font-semibold shrink-0">
@@ -710,7 +746,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
               <span className="material-symbols-outlined animate-spin text-primary text-[18px]">
                 progress_activity
               </span>
-              <span>AI Sahaayi is preparing a thoughtful response...</span>
+              <span>{t.common.loading}</span>
             </div>
           )}
 
@@ -739,8 +775,9 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
         >
           <button
             type="button"
-            onClick={handleVoiceInput}
+            onClick={handleVoiceButtonClick}
             title={t.ai.voiceInput}
+            aria-label={t.ai.voiceInput}
             className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
               listening
                 ? 'bg-error text-on-error'
@@ -753,7 +790,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={t.ai.placeholder}
+            placeholder={listening ? t.ai.listening : t.ai.placeholder}
             className="flex-1 bg-surface-container-lowest rounded-xl px-4 py-2.5 text-on-surface font-body-md text-body-md focus:outline-2 focus:outline-primary"
           />
           <button
@@ -767,6 +804,18 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
         </form>
       </div>
 
+      {/* Explicit Mic Permission Explanation Modal */}
+      <PermissionPromptModal
+        open={showMicExplainModal}
+        kind="microphone"
+        language={language}
+        onCancel={() => setShowMicExplainModal(false)}
+        onConfirm={() => {
+          setShowMicExplainModal(false);
+          void startVoiceRecognition();
+        }}
+      />
+
       {/* Report AI Issue Modal */}
       {reportTargetMsg && (
         <div
@@ -779,11 +828,8 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
             className="w-full max-w-md bg-surface-container-lowest rounded-2xl shadow-2xl p-space-lg space-y-4 border border-outline-variant/40"
           >
             <h3 className="font-headline-sm text-headline-sm font-bold text-primary">
-              Report Incorrect or Unhelpful AI Response
+              {t.ai.reportIssue}
             </h3>
-            <p className="font-body-sm text-body-sm text-on-surface-variant">
-              Your feedback helps administrators audit response accuracy and safety.
-            </p>
             <textarea
               required
               rows={4}
@@ -805,7 +851,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
                 disabled={reportSending || !reportDetails.trim()}
                 className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md font-semibold disabled:opacity-50"
               >
-                {reportSending ? 'Submitting...' : 'Submit Report'}
+                {reportSending ? t.common.loading : t.ai.reportIssue}
               </button>
             </div>
           </form>

@@ -1,13 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { usePreferences } from '../contexts/PreferencesContext';
 import {
   CategoryKey,
   DEMO_SCENARIOS,
   PageId,
   PlannerTask,
   SUPPORT_MODULES,
+  UNIFIED_NAV_ITEMS,
   VerifiedResource,
 } from '../data/sahaayiData';
+import { getExtText } from '../i18n/moduleTranslations';
 import { LANGUAGE_OPTIONS, Language, TRANSLATIONS } from '../i18n/translations';
 
 interface GlobalSearchModalProps {
@@ -29,6 +32,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 }) => {
   const [queryText, setQueryText] = useState('');
   const t = TRANSLATIONS[language].header;
+  const ext = getExtText(language);
 
   useEffect(() => {
     if (!open) return;
@@ -41,6 +45,12 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
   const results = useMemo(() => {
     const q = queryText.trim().toLowerCase();
+
+    const unifiedSections = UNIFIED_NAV_ITEMS.filter((item) => {
+      const label = ext.unifiedNav[item.navKey].toLowerCase();
+      return !q || label.includes(q) || item.id.toLowerCase().includes(q);
+    }).slice(0, 6);
+
     const modules = SUPPORT_MODULES.filter(
       (m) =>
         !q ||
@@ -68,8 +78,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         s.summary.toLowerCase().includes(q)
     ).slice(0, 3);
 
-    return { modules, matchedResources, scenarios };
-  }, [queryText, resources]);
+    return { unifiedSections, modules, matchedResources, scenarios };
+  }, [queryText, resources, ext.unifiedNav]);
 
   if (!open) return null;
 
@@ -102,10 +112,38 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         </div>
 
         <div className="max-h-[65vh] overflow-y-auto p-4 space-y-5">
+          {results.unifiedSections.length > 0 && (
+            <div>
+              <h4 className="font-label-sm text-label-sm text-secondary uppercase tracking-wider mb-2">
+                {ext.unifiedNav.allModulesBtn}
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {results.unifiedSections.map((sec) => (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    onClick={() => {
+                      onNavigate(sec.id);
+                      onClose();
+                    }}
+                    className="text-left p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors flex items-center gap-2.5"
+                  >
+                    <span className="material-symbols-outlined text-primary text-[20px]">
+                      {sec.icon}
+                    </span>
+                    <span className="font-label-lg text-label-lg text-on-surface font-semibold">
+                      {ext.unifiedNav[sec.navKey]}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {results.matchedResources.length > 0 && (
             <div>
               <h4 className="font-label-sm text-label-sm text-secondary uppercase tracking-wider mb-2">
-                Verified Helplines &amp; Contacts
+                {ext.unifiedNav.verifiedDirectory}
               </h4>
               <div className="space-y-1.5">
                 {results.matchedResources.map((res) => (
@@ -138,7 +176,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           {results.modules.length > 0 && (
             <div>
               <h4 className="font-label-sm text-label-sm text-secondary uppercase tracking-wider mb-2">
-                Support Modules (Categories A–F)
+                Support Modules (A–F)
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {results.modules.map((mod) => (
@@ -171,7 +209,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           {results.scenarios.length > 0 && (
             <div>
               <h4 className="font-label-sm text-label-sm text-secondary uppercase tracking-wider mb-2">
-                Demo Prompts (Click to Ask AI SAHAAYI)
+                {ext.unifiedNav.demoExperience}
               </h4>
               <div className="space-y-1.5">
                 {results.scenarios.map((sc) => (
@@ -201,12 +239,13 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             </div>
           )}
 
-          {results.modules.length === 0 &&
+          {results.unifiedSections.length === 0 &&
+            results.modules.length === 0 &&
             results.matchedResources.length === 0 &&
             results.scenarios.length === 0 && (
               <div className="text-center py-8 space-y-3">
                 <p className="font-body-md text-body-md text-on-surface-variant">
-                  No direct directory match for “{queryText}”. Ask AI SAHAAYI directly!
+                  No direct match for “{queryText}”.
                 </p>
                 <button
                   type="button"
@@ -216,7 +255,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                   }}
                   className="px-4 py-2 rounded-lg bg-primary text-on-primary font-label-lg text-label-lg font-semibold"
                 >
-                  Ask AI SAHAAYI About This
+                  {ext.unifiedNav.aiAssistant} →
                 </button>
               </div>
             )}
@@ -250,7 +289,10 @@ export const SessionPrivacyDrawer: React.FC<SessionPrivacyDrawerProps> = ({
   onOpenAuth,
 }) => {
   const { user, isVerified, isAdmin, logout } = useAuth();
+  const { soundEnabled, setSoundEnabled, voiceOutputEnabled, setVoiceOutputEnabled } =
+    usePreferences();
   const t = TRANSLATIONS[language];
+  const ext = getExtText(language);
 
   if (!open) return null;
 
@@ -280,7 +322,7 @@ export const SessionPrivacyDrawer: React.FC<SessionPrivacyDrawerProps> = ({
                     ? isVerified
                       ? 'Verified Cloud Sync Active'
                       : 'Email Verification Pending'
-                    : 'Temporary Session • Zero Account Required'}
+                    : ext.authExtra.chatsTemporaryHint}
                 </p>
               </div>
             </div>
@@ -295,17 +337,16 @@ export const SessionPrivacyDrawer: React.FC<SessionPrivacyDrawerProps> = ({
 
           <div className="p-4 rounded-xl bg-surface-container-low space-y-2">
             <div className="font-label-md text-label-md font-semibold text-primary">
-              Privacy Guarantee
+              {ext.homeExtra.trustTitle}
             </div>
             <p className="font-body-sm text-body-sm text-on-surface-variant">
-              Conversations stay temporary in browser memory by default. Items are only stored
-              when you explicitly click Save.
+              {ext.homeExtra.trustDesc}
             </p>
           </div>
 
           <div className="space-y-2">
             <div className="font-label-md text-label-md font-semibold text-on-surface">
-              Preferred Companion Language (6 Languages)
+              {ext.settingsPage.languageSection}
             </div>
             <div className="grid grid-cols-2 gap-2">
               {LANGUAGE_OPTIONS.map((opt) => (
@@ -325,13 +366,39 @@ export const SessionPrivacyDrawer: React.FC<SessionPrivacyDrawerProps> = ({
             </div>
           </div>
 
+          {/* Sound & Voice Quick Toggles */}
+          <div className="p-3.5 rounded-xl bg-surface-container-low space-y-2.5">
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="font-label-sm text-label-sm font-semibold text-on-surface">
+                {ext.permissions.soundGlobal}
+              </span>
+              <input
+                type="checkbox"
+                checked={soundEnabled}
+                onChange={(e) => setSoundEnabled(e.target.checked)}
+                className="accent-primary w-4 h-4"
+              />
+            </label>
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="font-label-sm text-label-sm font-semibold text-on-surface">
+                {ext.permissions.voiceOutput}
+              </span>
+              <input
+                type="checkbox"
+                checked={voiceOutputEnabled}
+                onChange={(e) => setVoiceOutputEnabled(e.target.checked)}
+                className="accent-primary w-4 h-4"
+              />
+            </label>
+          </div>
+
           <div className="p-4 rounded-xl bg-surface-container-low space-y-3">
             <div className="flex items-center justify-between">
               <span className="font-label-md text-label-md font-semibold text-on-surface">
-                OpenPlanner &amp; Vault
+                {ext.unifiedNav.openPlanner} &amp; {ext.unifiedNav.savedVault}
               </span>
               <span className="font-label-sm text-label-sm font-bold text-primary tabular-nums">
-                {completedCount}/{tasks.length} tasks · {savedCount} saved
+                {completedCount}/{tasks.length} · {savedCount}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -343,7 +410,7 @@ export const SessionPrivacyDrawer: React.FC<SessionPrivacyDrawerProps> = ({
                 }}
                 className="py-2 px-3 rounded-lg bg-primary text-on-primary font-label-sm text-label-sm font-semibold"
               >
-                OpenPlanner
+                {ext.unifiedNav.openPlanner}
               </button>
               <button
                 type="button"
@@ -353,7 +420,17 @@ export const SessionPrivacyDrawer: React.FC<SessionPrivacyDrawerProps> = ({
                 }}
                 className="py-2 px-3 rounded-lg bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm font-semibold"
               >
-                Saved Vault
+                {ext.unifiedNav.savedVault}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onNavigate('settings-language');
+                  onClose();
+                }}
+                className="py-2 px-3 rounded-lg bg-surface-container text-on-surface font-label-sm text-label-sm font-semibold"
+              >
+                {ext.unifiedNav.settingsLanguage}
               </button>
               <button
                 type="button"
@@ -363,7 +440,7 @@ export const SessionPrivacyDrawer: React.FC<SessionPrivacyDrawerProps> = ({
                 }}
                 className="py-2 px-3 rounded-lg bg-surface-container text-on-surface font-label-sm text-label-sm font-semibold"
               >
-                Trust Manifesto
+                {ext.unifiedNav.trustManifesto}
               </button>
               {isAdmin && (
                 <button
@@ -372,9 +449,9 @@ export const SessionPrivacyDrawer: React.FC<SessionPrivacyDrawerProps> = ({
                     onNavigate('admin-dashboard');
                     onClose();
                   }}
-                  className="py-2 px-3 rounded-lg bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-bold"
+                  className="col-span-2 py-2 px-3 rounded-lg bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-bold"
                 >
-                  Admin Console
+                  {ext.unifiedNav.adminConsole}
                 </button>
               )}
             </div>
@@ -402,7 +479,7 @@ export const SessionPrivacyDrawer: React.FC<SessionPrivacyDrawerProps> = ({
               }}
               className="w-full py-2.5 px-4 rounded-xl bg-primary text-on-primary font-label-lg text-label-lg font-semibold"
             >
-              Sign In / Create Account
+              {t.auth.signInEmail} / {t.auth.registerEmail}
             </button>
           )}
           <button
@@ -411,10 +488,10 @@ export const SessionPrivacyDrawer: React.FC<SessionPrivacyDrawerProps> = ({
             className="w-full py-2.5 px-4 rounded-xl bg-error-container text-on-error-container font-label-lg text-label-lg font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
           >
             <span className="material-symbols-outlined text-[18px]">delete_sweep</span>
-            <span>Clear Local Session Data</span>
+            <span>{ext.womensHealth.clearHealthData} / Reset</span>
           </button>
           <p className="font-label-sm text-label-sm text-on-surface-variant text-center">
-            Emergency? Call 112 • Women Helpline 181 • Tele-MANAS 14416
+            112 • 181 • 1930 • 14416
           </p>
         </div>
       </div>

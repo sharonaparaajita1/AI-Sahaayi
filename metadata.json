@@ -1,6 +1,6 @@
 {
   "name": "AI SAHAAYI",
   "description": "An intelligent, empathetic bilingual (English & Tamil) support companion helping women students and innovators at SHE SPARK 2026 turn concerns into structured action plans and verified resources.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone", "geolocation", "camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

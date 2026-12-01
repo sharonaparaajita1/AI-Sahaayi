@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { usePreferences } from '../contexts/PreferencesContext';
 import { Language, TRANSLATIONS } from '../i18n/translations';
 
 interface BreathingStudioProps {
@@ -67,34 +68,13 @@ const PRESET_MODES: PatternConfig[] = [
   },
 ];
 
-function playSoftChime(freq: number) {
-  try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(0.001, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.045, ctx.currentTime + 0.08);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.55);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.6);
-    setTimeout(() => void ctx.close(), 700);
-  } catch {
-    // ignore WebAudio restrictions
-  }
-}
-
 export const BreathingStudio: React.FC<BreathingStudioProps> = ({
   language,
   onSavePreset,
   onLogCompletedSession,
 }) => {
   const t = TRANSLATIONS[language].breathing;
+  const { soundEnabled: globalSound, playSoftTone } = usePreferences();
   const [selectedMode, setSelectedMode] = useState<ModeKey>('box');
   const [customInhale, setCustomInhale] = useState(4);
   const [customHold, setCustomHold] = useState(2);
@@ -104,8 +84,14 @@ export const BreathingStudio: React.FC<BreathingStudioProps> = ({
   const [durationMin, setDurationMin] = useState<number>(3);
   const [status, setStatus] = useState<'idle' | 'running' | 'paused' | 'finished'>('idle');
   const [elapsedSec, setElapsedSec] = useState(0);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [localSound, setLocalSound] = useState(true);
   const [presetSaved, setPresetSaved] = useState(false);
+
+  const soundEnabled = globalSound && localSound;
+  const setSoundEnabled = setLocalSound;
+  const playSoftChime = (freq: number) => {
+    if (soundEnabled) playSoftTone(freq, 0.55);
+  };
 
   const lastPhaseRef = useRef<string>('idle');
   const logSessionRef = useRef(onLogCompletedSession);

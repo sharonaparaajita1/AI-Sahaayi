@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { getExtText } from '../i18n/moduleTranslations';
 import { Language, TRANSLATIONS } from '../i18n/translations';
 
 interface AuthModalProps {
@@ -24,10 +25,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   } = useAuth();
 
   const t = TRANSLATIONS[language].auth;
+  const tx = getExtText(language).authExtra;
   const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
@@ -49,21 +54,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setErrorMsg(null);
     setInfoMsg(null);
+
+    if (mode !== 'reset' && password.length < 6) {
+      setErrorMsg(tx.passwordMinLength);
+      return;
+    }
+    if (mode === 'register' && password !== confirmPassword) {
+      setErrorMsg(tx.passwordMismatch);
+      return;
+    }
+
+    setLoading(true);
     try {
       if (mode === 'register') {
         await registerWithEmail(name, email, password, language);
-        setInfoMsg(
-          'Account created! A verification email was sent to your inbox—please verify your email to enable cloud sync.'
-        );
+        setInfoMsg(tx.accountCreatedInfo);
       } else if (mode === 'login') {
         await signInWithEmail(email, password);
         onClose();
       } else {
         await sendPasswordReset(email);
-        setInfoMsg('Password recovery email sent! Check your inbox.');
+        setInfoMsg(tx.recoverySentInfo);
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Authentication error.');
@@ -131,7 +144,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           <div className="flex items-center gap-3 text-on-surface-variant font-label-sm text-label-sm">
             <div className="h-px flex-1 bg-outline-variant/40" />
-            <span>or email</span>
+            <span>{tx.orEmail}</span>
             <div className="h-px flex-1 bg-outline-variant/40" />
           </div>
 
@@ -142,36 +155,39 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onClick={() => {
                 setMode('login');
                 setErrorMsg(null);
+                setInfoMsg(null);
               }}
               className={`py-1.5 rounded-lg font-label-sm text-label-sm font-semibold ${
                 mode === 'login' ? 'bg-surface-container-lowest text-primary shadow-sm' : 'text-on-surface-variant'
               }`}
             >
-              Sign In
+              {tx.signInTab}
             </button>
             <button
               type="button"
               onClick={() => {
                 setMode('register');
                 setErrorMsg(null);
+                setInfoMsg(null);
               }}
               className={`py-1.5 rounded-lg font-label-sm text-label-sm font-semibold ${
                 mode === 'register' ? 'bg-surface-container-lowest text-primary shadow-sm' : 'text-on-surface-variant'
               }`}
             >
-              Register
+              {tx.registerTab}
             </button>
             <button
               type="button"
               onClick={() => {
                 setMode('reset');
                 setErrorMsg(null);
+                setInfoMsg(null);
               }}
               className={`py-1.5 rounded-lg font-label-sm text-label-sm font-semibold ${
                 mode === 'reset' ? 'bg-surface-container-lowest text-primary shadow-sm' : 'text-on-surface-variant'
               }`}
             >
-              Recovery
+              {tx.recoveryTab}
             </button>
           </div>
 
@@ -195,15 +211,59 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low text-on-surface font-body-sm text-body-sm focus:outline-2 focus:outline-primary"
             />
             {mode !== 'reset' && (
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={t.passwordPlaceholder}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low text-on-surface font-body-sm text-body-sm focus:outline-2 focus:outline-primary"
-              />
+              <div className="space-y-2">
+                <div className="relative flex items-center">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={t.passwordPlaceholder}
+                    className="w-full pl-3.5 pr-11 py-2.5 rounded-xl bg-surface-container-low text-on-surface font-body-sm text-body-sm focus:outline-2 focus:outline-primary"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? tx.hidePassword : tx.showPassword}
+                    title={showPassword ? tx.hidePassword : tx.showPassword}
+                    className="absolute right-2.5 w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[19px]">
+                      {showPassword ? 'visibility_off' : 'visibility'}
+                    </span>
+                  </button>
+                </div>
+
+                {mode === 'register' && (
+                  <div className="relative flex items-center">
+                    <input
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder={tx.confirmPasswordPlaceholder}
+                      className="w-full pl-3.5 pr-11 py-2.5 rounded-xl bg-surface-container-low text-on-surface font-body-sm text-body-sm focus:outline-2 focus:outline-primary"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      aria-label={showConfirmPassword ? tx.hidePassword : tx.showPassword}
+                      title={showConfirmPassword ? tx.hidePassword : tx.showPassword}
+                      className="absolute right-2.5 w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-[19px]">
+                        {showConfirmPassword ? 'visibility_off' : 'visibility'}
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                {password.length > 0 && password.length < 6 && (
+                  <p className="font-label-sm text-label-sm text-error">{tx.passwordHint}</p>
+                )}
+              </div>
             )}
 
             {(errorMsg || emailProviderMissingNote) && (
@@ -224,12 +284,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               className="w-full py-2.5 px-4 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-lg text-label-lg font-semibold transition-colors disabled:opacity-60"
             >
               {loading
-                ? 'Processing...'
+                ? tx.processing
                 : mode === 'register'
                   ? t.registerEmail
                   : mode === 'login'
                     ? t.signInEmail
-                    : 'Send Recovery Email'}
+                    : tx.sendRecovery}
             </button>
           </form>
 
@@ -245,7 +305,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {t.continueGuest} →
             </button>
             <span className="font-label-sm text-label-sm text-on-surface-variant">
-              Chats stay temporary by default
+              {tx.chatsTemporaryHint}
             </span>
           </div>
         </div>
@@ -253,3 +313,4 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     </div>
   );
 };
+
